@@ -1,127 +1,122 @@
 import React, { useState, useEffect } from "react";
-import "./Weather.css"; // Import the CSS file for styling
+import WeatherIcon from "./WeatherIcon";
+import "./Weather.css";
+
+const API_KEY = process.env.REACT_APP_WEATHER_API_KEY;
+
+const CONDITION_FAMILIES = {
+    "clear sky": "clear",
+    "few clouds": "clouds",
+    "scattered clouds": "clouds",
+    "broken clouds": "clouds",
+    "overcast clouds": "clouds",
+    "light rain": "rain",
+    "moderate rain": "rain",
+    "heavy intensity rain": "rain",
+    "very heavy rain": "rain",
+    "freezing rain": "rain",
+    "shower rain": "rain",
+    rain: "rain",
+    "light snow": "snow",
+    "heavy snow": "snow",
+    snow: "snow",
+    thunderstorm: "thunderstorm",
+    mist: "mist",
+    haze: "mist",
+};
+
+function conditionFamily(description) {
+    return CONDITION_FAMILIES[description] || "default";
+}
 
 function Weather() {
     const [weatherData, setWeatherData] = useState(null);
-    const [city, setCity] = useState("London"); // Default city
-    const [error, setError] = useState(""); // State for error message
-    const [isWeatherFetched, setIsWeatherFetched] = useState(false); // State to track button click
-    const Api_Key = "1297286154660fa17e97b87e2f0f08a1";
+    const [city, setCity] = useState("London");
+    const [error, setError] = useState("");
+    const [hasReading, setHasReading] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const fetchWeather = () => {
-        const Api = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${Api_Key}`;
-        fetch(Api)
+    const fetchWeather = (queryCity) => {
+        setIsLoading(true);
+        const url = `https://api.openweathermap.org/data/2.5/weather?q=${queryCity}&appid=${API_KEY}`;
+        fetch(url)
             .then((response) => {
                 if (!response.ok) {
-                    throw new Error("City not found"); // Handle non-200 responses
+                    throw new Error(response.status === 404 ? "City not found" : "Weather service is not responding right now");
                 }
                 return response.json();
             })
             .then((data) => {
-                console.log(data); // Log the API response
                 setWeatherData(data);
-                setError(""); // Clear error message on successful fetch
-                setIsWeatherFetched(true); // Set to true when weather data is fetched
+                setError("");
+                setHasReading(true);
             })
-            .catch((error) => {
-                console.error("Error fetching data:", error);
-                setWeatherData(null); // Clear weather data if error occurs
-                setError(error.message); // Set the error message
-                setIsWeatherFetched(false); // Reset if there’s an error
-            });
+            .catch((fetchError) => {
+                setWeatherData(null);
+                setError(fetchError.message);
+                setHasReading(false);
+            })
+            .finally(() => setIsLoading(false));
     };
 
     useEffect(() => {
-        fetchWeather(); // Fetch weather data on component load
+        fetchWeather(city);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const handleCityChange = (event) => {
-        setCity(event.target.value);
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        fetchWeather(city);
     };
 
-    const handleFetchWeather = () => {
-        fetchWeather();
-    };
-
-    // Map weather descriptions to class names
-    const getWeatherClass = (description) => {
-        const descriptionMap = {
-            "scattered clouds": "scattered_clouds",
-            "clear sky": "clear",
-            "few clouds": "few_clouds",
-            "broken clouds": "broken_clouds",
-            "shower rain": "rain",
-            haze: "haze",
-            rain: "rain",
-            "light rain": "rain",
-            "heavy intensity rain": "rain",
-            "moderate rain": "rain",
-            "light snow": "snow",
-            "heavy snow": "snow",
-            "freezing rain": "rain",
-            "very heavy rain": "rain",
-
-            thunderstorm: "thunderstorm",
-            snow: "snow",
-            mist: "haze", // Optional: Add more conditions as needed
-            "overcast clouds": "overcast_clouds", // Optional
-        };
-        return descriptionMap[description] || "default"; // Return default if not found
-    };
-
-    // Determine the weather class for dynamic background
-    const weatherDescription = weatherData
-        ? weatherData.weather[0].description.toLowerCase()
-        : "";
-    const weatherClass = getWeatherClass(weatherDescription);
+    const family = weatherData ? conditionFamily(weatherData.weather[0].description.toLowerCase()) : "default";
 
     return (
-        <div className={`weather-container ${weatherClass}`}>
-            <div className="card">
-                {isWeatherFetched && <h2>WEATHER IN {city.toUpperCase()}</h2>}{" "}
-                {/* Show heading only when button is clicked */}
-                <input
-                    type="text"
-                    value={city}
-                    onChange={handleCityChange}
-                    placeholder="Enter city name"
-                    className="input-field"
-                />
-                <button onClick={handleFetchWeather} className="search_btn">
-                    Get Weather
-                </button>
-                {error && (
-                    <p className="error-message" style={{ color: "red" }}>
-                        {error}
-                    </p>
-                )}{" "}
-                {/* Error message */}
-                {weatherData ? (
-                    <div className="weather-table">
-                        <div className="weather-row">
-                            <div className="weather-cell">
-                                Temperature:
-                                <br />
-                                {(weatherData.main.temp - 273.15).toFixed(2)}°C
-                            </div>
-                            <div className="weather-cell">
-                                Weather:
-                                <br /> {weatherData.weather[0].description}
-                            </div>
-                        </div>
-                        <div className="weather-row">
-                            <div className="weather-cell">
-                                Wind Speed:
-                                <br />
-                                {(weatherData.wind.speed * 3.6).toFixed(2)} km/h
-                            </div>
-                            <div className="weather-cell">
-                                Humidity: <br /> {weatherData.main.humidity}%
-                            </div>
-                        </div>
+        <div className="station">
+            <div className="station__panel">
+                <span className="station__eyebrow">Local weather reading</span>
+
+                <form className="station__form" onSubmit={handleSubmit}>
+                    <label className="station__label" htmlFor="city-input">
+                        City
+                    </label>
+                    <div className="station__input-row">
+                        <input
+                            id="city-input"
+                            type="text"
+                            value={city}
+                            onChange={(event) => setCity(event.target.value)}
+                            placeholder="Enter a city name"
+                            className="station__input"
+                        />
+                        <button type="submit" className="station__submit">
+                            Get weather
+                        </button>
                     </div>
-                ) : (
-                    <p className="loading">Loading...</p>
+                </form>
+
+                {error && <p className="station__error">{error}</p>}
+                {isLoading && !error && <p className="station__loading">Reading station data...</p>}
+
+                {hasReading && weatherData && (
+                    <div className="station__reading">
+                        <p className="station__place">{weatherData.name}</p>
+                        <div className="station__primary">
+                            <WeatherIcon family={family} />
+                            <span className="station__temp">{(weatherData.main.temp - 273.15).toFixed(1)}°C</span>
+                        </div>
+                        <p className="station__condition">{weatherData.weather[0].description}</p>
+                        <dl className="station__data">
+                            <div className="station__data-row">
+                                <dt>Wind</dt>
+                                <dd>{(weatherData.wind.speed * 3.6).toFixed(1)} km/h</dd>
+                            </div>
+                            <div className="station__data-row">
+                                <dt>Humidity</dt>
+                                <dd>{weatherData.main.humidity}%</dd>
+                            </div>
+                        </dl>
+                    </div>
                 )}
             </div>
         </div>
