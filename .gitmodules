@@ -1,0 +1,3 @@
+[submodule "vendor/YBZ-Design-System"]
+	path = vendor/YBZ-Design-System
+	url = https://github.com/YassineBenZriouil/YBZ-Design-System

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Current conditions, forecasts, air quality, radar and history for any place." />
+    <title>Weather</title>
+    <link rel="icon" href="/cloud.png" type="image/png" />
+    <script>
+      (function () {
+        var h = document.documentElement, t = null;
+        try { t = new URLSearchParams(location.search).get('theme'); } catch (e) {}
+        if (!t) { try { t = localStorage.getItem('theme'); } catch (e) {} }
+        t = (t || 'dark').toLowerCase();
+        if (t === 'auto') {
+          t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        if (t === 'light') h.classList.add('light');
+        document.querySelector('meta[name="theme-color"]')
+          .setAttribute('content', t === 'light' ? '#f5f5f7' : '#000000');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
