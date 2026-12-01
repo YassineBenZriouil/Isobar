@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { APP_VERSION, Page } from "@/components/layout";
 import { Card, Dialog, GhostButton, SegmentedControl, type SegmentedOption } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -156,12 +156,6 @@ function DataSection() {
     setPending(null);
   };
 
-  // Destructive confirms open with focus on Cancel, so Enter cannot destroy data. Runs
-  // after the Dialog's own effect has called showModal(), which focuses its first button.
-  useEffect(() => {
-    if (pending === null) return;
-    document.querySelector<HTMLButtonElement>(`[data-confirm-cancel="${pending}"]`)?.focus();
-  }, [pending]);
 
   const clearSaved = () => {
     for (const place of saved) locations.remove(place.id);
@@ -221,7 +215,7 @@ function DataSection() {
         title="Clear saved places"
         footer={
           <>
-            <GhostButton data-confirm-cancel="saved" onClick={close}>
+            <GhostButton data-autofocus onClick={close}>
               Cancel
             </GhostButton>
             <DangerButton onClick={clearSaved}>Clear saved places</DangerButton>
@@ -241,7 +235,7 @@ function DataSection() {
         title="Reset settings"
         footer={
           <>
-            <GhostButton data-confirm-cancel="reset" onClick={close}>
+            <GhostButton data-autofocus onClick={close}>
               Cancel
             </GhostButton>
             <DangerButton onClick={resetSettings}>Reset settings</DangerButton>

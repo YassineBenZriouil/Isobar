@@ -12,7 +12,7 @@ export interface DialogProps {
   children?: ReactNode;
   /** Right-aligned footer: Cancel (ghost) then the one primary. */
   footer?: ReactNode;
-  /** `alertdialog` for destructive confirms (focus Cancel with `autoFocus`). */
+  /** `alertdialog` for destructive confirms (mark Cancel with `data-autofocus`). */
   role?: "dialog" | "alertdialog";
   className?: string;
 }
@@ -33,8 +33,13 @@ export function Dialog({ open, onClose, title, children, footer, role = "dialog"
     if (open && !dialog.open) {
       if (typeof dialog.showModal === "function") dialog.showModal();
       else dialog.setAttribute("open", "");
+      // showModal() focuses the first focusable element (Close). Honour an explicit
+      // initial focus instead, e.g. Cancel in a destructive confirm.
+      const initial = dialog.querySelector<HTMLElement>("[data-autofocus]");
+      initial?.focus();
     } else if (!open && dialog.open) {
-      dialog.close();
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
     }
   }, [open]);
 
