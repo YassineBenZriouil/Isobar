@@ -1,0 +1,103 @@
+/* MapLibre's default controls restyled to YBZ: chrome surface, hairline edge, no shadow.
+ * Values come from YBZ tokens only. */
+
+.wx-map .maplibregl-ctrl-group {
+  background: var(--c-surface-1);
+  border: 1px solid var(--c-border-in);
+  border-radius: var(--ybz-radius-tab);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.wx-map .maplibregl-ctrl-group:not(:empty) {
+  box-shadow: none;
+}
+
+.wx-map .maplibregl-ctrl-group button {
+  width: var(--ybz-size-touch-target);
+  height: var(--ybz-size-touch-target);
+  background-color: transparent;
+  transition: background-color var(--ybz-motion-duration-hover) var(--ybz-motion-easing-standard);
+}
+
+@media (min-width: 48rem) {
+  .wx-map .maplibregl-ctrl-group button {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+.wx-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--c-border-sub);
+}
+
+.wx-map .maplibregl-ctrl-group button:not(:disabled):hover {
+  background-color: var(--c-hover);
+}
+
+.wx-map .maplibregl-ctrl-group button:not(:disabled):active {
+  background-color: var(--c-active);
+}
+
+.wx-map .maplibregl-ctrl-group button:focus-visible {
+  outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
+  outline-offset: calc(-1 * var(--ybz-focus-width));
+  box-shadow: none;
+}
+
+.wx-map .maplibregl-ctrl-group button:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+
+/* The control icons are dark SVGs: invert them in dark (the theme's icon filter token). */
+.wx-map .maplibregl-ctrl-icon {
+  filter: var(--c-icon-filter);
+}
+
+.wx-map .maplibregl-ctrl-attrib,
+.wx-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--c-surface-1);
+  color: var(--c-text-4);
+  border: 1px solid var(--c-border-sub);
+  border-radius: var(--ybz-radius-chip);
+  font-size: var(--ybz-type-caption-size);
+  box-shadow: none;
+}
+
+.wx-map .maplibregl-ctrl-attrib a {
+  color: var(--c-text-4);
+  text-decoration: underline;
+}
+
+.wx-map .maplibregl-ctrl-attrib a:hover {
+  color: var(--c-text-1);
+}
+
+.wx-map .maplibregl-ctrl-attrib-button {
+  filter: var(--c-icon-filter);
+  background-color: transparent;
+}
+
+.wx-map .maplibregl-canvas:focus-visible {
+  outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
+  outline-offset: calc(-1 * var(--ybz-focus-width));
+}
+
+/* Active place: a filled dot with a ground-coloured ring. */
+.wx-marker {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--ybz-radius-pill);
+  background: var(--c-text-1);
+  border: 2px solid var(--c-bg);
+  outline: 1px solid var(--c-text-1);
+}
+
+/* A clicked point: a hollow ring, so it never reads as the active place. */
+.wx-marker-picked {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--ybz-radius-pill);
+  background: transparent;
+  border: 2px solid var(--c-text-1);
+}
