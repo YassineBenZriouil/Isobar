@@ -166,7 +166,8 @@ export function WeatherMapPage() {
   const [showList, setShowList] = useState(false);
   const [radarTileError, setRadarTileError] = useState(false);
   const [chosenFrame, setChosenFrame] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(() => !prefersReducedMotion());
+  // Paused on load: playback fetches every frame's tiles, and RainViewer asks clients not to hammer it.
+  const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const ready = status === "ready";
@@ -253,7 +254,10 @@ export function WeatherMapPage() {
     map.on("error", (event) => {
       const sourceId = "sourceId" in event && typeof event.sourceId === "string" ? event.sourceId : null;
       if (sourceId?.startsWith("wx-radar")) {
+        // Usually RainViewer limiting requests (a 429 the browser reports as a CORS failure).
+        // Stop playback so the map doesn't keep asking for more frames.
         setRadarTileError(true);
+        setPlaying(false);
       } else if (!styleLoaded && sourceId === null) {
         setStatus("style-error");
       }
@@ -383,11 +387,13 @@ export function WeatherMapPage() {
       }
     }
     const showRadar = layer === "radar" && frame !== undefined;
-    if (showRadar && !map.getLayer(radarLayerId(frame.time))) {
-      const id = radarLayerId(frame.time);
+    const preload = playing && frames.length > 1 ? frames[nextFrame(frameIndex, frames.length)] : undefined;
+    for (const target of showRadar ? [frame, preload] : []) {
+      if (target === undefined || map.getLayer(radarLayerId(target.time))) continue;
+      const id = radarLayerId(target.time);
       map.addSource(id, {
         type: "raster",
-        tiles: [frame.tileUrl],
+        tiles: [target.tileUrl],
         tileSize,
         maxzoom: radarMaxZoom,
         attribution: radarAttribution
@@ -409,14 +415,19 @@ export function WeatherMapPage() {
         firstSymbolLayerId(map.getStyle()),
       );
     }
+    // MapLibre loads tiles for every *visible* layer, even at opacity 0, on every pan, zoom and
+    // fly. Keep only the shown frame visible, plus the next one while playing so playback has
+    // its tiles ready. Every other frame is `none`, so it costs no requests.
+    const upcoming = playing && frames.length > 1 ? frames[nextFrame(frameIndex, frames.length)] : undefined;
     for (const item of frames) {
       const id = radarLayerId(item.time);
       if (!map.getLayer(id)) continue;
       const isCurrent = showRadar && item.time === frame.time;
-      map.setLayoutProperty(id, "visibility", showRadar ? "visible" : "none");
+      const isUpcoming = showRadar && upcoming !== undefined && item.time === upcoming.time;
+      map.setLayoutProperty(id, "visibility", isCurrent || isUpcoming ? "visible" : "none");
       map.setPaintProperty(id, "raster-opacity", isCurrent ? RADAR_OPACITY : 0);
     }
-  }, [frames, frame, layer, ready, tileSize, radarMaxZoom, radarAttribution]);
+  }, [frames, frame, frameIndex, playing, layer, ready, tileSize, radarMaxZoom, radarAttribution]);
 
   /* ---- Radar playback ---------------------------------------------------------------- */
   useEffect(() => {
@@ -726,7 +737,8 @@ function RadarControls({
       />
       {tileError && (
         <p className="text-caption text-error-text">
-          Some radar images couldn't load. They may appear on the next refresh.{" "}
+          Some radar images couldn't load, so playback is paused. RainViewer may be limiting requests from
+          this connection; try again in a few minutes.{" "}
           <button
             type="button"
             className="inline-flex items-center min-h-touch-target md:min-h-0 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
