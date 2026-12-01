@@ -3,6 +3,7 @@ import { ConditionIcon, WindDirection } from "@/components/weather";
 import { formatTemperature, formatWind } from "@/lib/format";
 import type { CurrentConditions, DailyPoint } from "@/services/weather/models";
 import type { Preferences } from "@/stores/preferences";
+import { WindThreads } from "./WindThreads";
 
 export interface CurrentConditionsCardProps {
   current: CurrentConditions;
@@ -13,7 +14,9 @@ export interface CurrentConditionsCardProps {
 
 /**
  * The hero: temperature first and largest, then condition, feels-like and today's range,
- * then wind as the one secondary reading worth showing at this size.
+ * then wind as the one secondary reading worth showing at this size. Behind it all, the
+ * wind itself: threads flowing the way it blows (`isolate` keeps the effect's `-z-10` above
+ * the card's own background and below its label and content).
  */
 export function CurrentConditionsCard({ current, today, preferences }: CurrentConditionsCardProps) {
   const temperature = formatTemperature(current.temperature, preferences);
@@ -24,8 +27,9 @@ export function CurrentConditionsCard({ current, today, preferences }: CurrentCo
   const gusts = formatWind(current.windGusts, preferences);
 
   return (
-    <Card label="Now" className="h-full">
-      <div className="flex flex-col gap-stack-xl md:flex-row md:items-end md:justify-between">
+    <Card label="Now" className="relative isolate overflow-hidden h-full">
+      <WindThreads current={current} />
+      <div className="relative flex flex-col gap-stack-xl md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <p className="flex items-center gap-3 text-title text-text-primary">
             <ConditionIcon family={current.condition.family} isDay={current.condition.isDay} size="hero" />
