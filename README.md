@@ -155,3 +155,13 @@ Vite inlines every `VITE_*` value into the public JavaScript bundle, so this key
 | `npm run test:watch` | Run tests in watch mode |
 | `npx vitest run src/lib/format.test.ts` | Run one test file |
 | `npx vitest run -t "name"` | Run tests whose name matches |
+
+## Deploying (Vercel)
+
+The repo is ready for Vercel as a static Vite site; `vercel.json` sets it up.
+
+- **Settings:** Vercel detects Vite. The build command is `npm run build` and the output directory is `dist`. Use Node 22.22 or newer (`engines` in `package.json`).
+- **Routes:** every path except `/assets/*` rewrites to `index.html`, so `/air`, `/map` and the other pages load on refresh. Hashed files in `/assets` are cached for a year.
+- **Design system:** the `vendor/YBZ-Design-System` submodule is private, so Vercel can't clone it. Vercel may log that it couldn't fetch the submodule; that's expected. The build doesn't need it: it uses unchanged copies of the pinned CSS in `src/styles/ybz/`, and `src/styles/ybz/ybz-copies.test.ts` fails locally if they drift. After moving the submodule pin, copy the two files again (see the test for the commands).
+- **Environment:** nothing is required. To enable the OpenWeatherMap fallback, add `VITE_OPENWEATHERMAP_API_KEY` in the Vercel project's environment variables. It is built into the public bundle, so use a key you're happy to expose.
+- **Provider terms:** Open-Meteo's free API and RainViewer are for non-commercial use. A commercial deployment needs Open-Meteo's paid plan and RainViewer's permission.
