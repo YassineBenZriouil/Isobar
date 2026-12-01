@@ -39,7 +39,7 @@ A client-only weather app for any place in the world: current conditions, hourly
 
 ### Places and comparison
 
-- Place search (⌘K or Ctrl+K, or `/` when not typing) and "use my location".
+- Place search in the top bar on every page (⌘K or Ctrl+K, or `/` when not typing; "Add a place" on the Places page jumps to it) and "use my location".
 - Saved places, favourites and recent places, with undo after removing a place.
 - Side-by-side comparison of 2 to 4 places.
 
@@ -47,7 +47,7 @@ A client-only weather app for any place in the world: current conditions, hourly
 
 - Units for temperature, wind, precipitation, pressure and distance, with defaults taken from the browser locale.
 - 12-hour, 24-hour or automatic time format, and the default forecast length.
-- Dark, light or automatic theme, applied before first paint so there is no flash.
+- Dark, light or automatic theme, applied before first paint so there is no flash. A `?theme=dark`, `light` or `auto` URL parameter pins the theme for that window without changing the saved choice.
 - Clearing recent and saved places, resetting settings, and a list of data sources.
 
 ## Screenshots
@@ -139,7 +139,7 @@ Vite inlines every `VITE_*` value into the public JavaScript bundle, so this key
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the Vite dev server with hot reload |
-| `npm run build` | Type-check (`tsc -b`) and build for production into `dist/` |
+| `npm run build` | Type-check (`tsc -b`) and build for production into `dist/`; every page except Today loads as its own chunk |
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | Type-check without emitting |
 | `npm run lint` | Run ESLint over the project |

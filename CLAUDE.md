@@ -35,14 +35,14 @@ Full contracts are in `docs/ARCHITECTURE.md`; provider facts, limits and attribu
 - **Missing data is `null`, never 0.** A measured 0 is real. Formatters render `null` as an em dash read as "not available".
 - **Provenance:** every bundle carries `provenance`; show its attribution next to the data (`SourceNote`). Never drop attribution required by a provider's licence.
 - **Fallback:** only forecasts fall back, from Open-Meteo to OpenWeatherMap, on `network` / `timeout` / `rate-limit` / `unavailable`, only when `VITE_OPENWEATHERMAP_API_KEY` is set. The fallback bundle is current conditions only (`isFallback: true`, empty `hourly` / `daily`). Never merge data from two providers into one bundle.
-- **Errors:** adapters throw `WeatherServiceError` with a `kind`; the UI maps kinds to copy (what happened, then what to do). `not-found` and `invalid-response` are never retried.
-- **Stores** (`@/stores`, `useSyncExternalStore` over `createPersistedStore`): `usePreferences` → `localStorage["weather.preferences"]`, `useLocations` → `localStorage["weather.locations"]`, `useTheme` → `localStorage["theme"]` (raw string `dark` / `light` / `auto`, read by the pre-paint script in `index.html`, so keep it a plain string).
-- **Routes:** `APP_ROUTES` in `src/app/router/routes.ts` is the one registry. It drives the route table, the sidebar (all entries) and the phone tab bar (first five). Add a page by adding an entry there.
-- **Pages** render inside `Page` from `@/components/layout` with a `width`: `panel`, `wide`, `dashboard` (default) or `full` (map only).
+- **Errors:** adapters throw `WeatherServiceError` with a `kind`; the UI turns them into copy (what happened, then what to do) with `describeQueryError` and `staleReason` from `@/lib/queryCopy`, plus `useOnline` from `@/lib/useOnline`. Never add per-feature error copy. `not-found`, `invalid-response` and `timeout` are never retried (`shouldRetry` in `src/app/providers/queryClient.ts`, `retryTransient` in `hooks.ts`); other kinds get up to 2 retries.
+- **Stores** (`@/stores`, `useSyncExternalStore` over `createPersistedStore`): `usePreferences` → `localStorage["weather.preferences"]`, `useLocations` → `localStorage["weather.locations"]`, `useTheme` → `localStorage["theme"]` (raw string `dark` / `light` / `auto`, read by the pre-paint script in `index.html`, so keep it a plain string). A `?theme=` URL parameter overrides it in both the pre-paint script and the store, and is not persisted unless the user changes the theme.
+- **Routes:** `APP_ROUTES` in `src/app/router/routes.ts` is the one registry. It drives the route table, the sidebar (all entries) and the phone tab bar (first five). Add a page by adding an entry there. Today is eager; every other page is `lazy` (keep new pages lazy).
+- **Pages** render inside `Page` from `@/components/layout` with a `width`: `panel`, `wide`, `dashboard` (default) or `full` (map only). The place and time meta line comes from `usePageMeta` / `placeMeta` in `@/lib/pageMeta`.
 - **Styling:** tokens only. Use the YBZ Tailwind token utilities (`bg-surface-card`, `text-text-muted`, ...) or `var(--c-*)` / `var(--ybz-*)`. No hex, no `rgb()`, no `dark:` variants: the `.light` class on `<html>` switches every token. No colour beyond black, white and greys (error red only for errors).
 - **JavaScript reads tokens in two places only:** the map palette in `features/weather-map/mapStyle.ts` (`getComputedStyle`, re-applied on theme change because MapLibre cannot read CSS variables) and the pre-paint script in `index.html`, whose two hex values are mirrored by `THEME_COLOR` in `src/stores/theme.ts`.
-- **Charts:** build with `@/components/charts` (`ChartFrame`, `seriesLineProps`, axis and grid props, `chartTooltipProps`). Series are told apart by grey level plus stroke style and marker (`SERIES_STYLES`), never hue; lines use `currentColor` with a text-colour class.
-- **Map:** MapLibre's worker URL is set explicitly with `setWorkerUrl` (Vite pre-bundling breaks the default). The map page is lazy-loaded. Overlay sources and layers use the `wx-` prefix.
+- **Charts:** build with `@/components/charts` (`ChartFrame`, `seriesLineProps`, axis and grid props, `chartTooltipProps`). `ChartFrame` clones its chart with `accessibilityLayer={false}` and names the figure by its sr-only `summary` caption, so always give a meaningful summary. Series are told apart by grey level plus stroke style and marker (`SERIES_STYLES`), never hue; lines use `currentColor` with a text-colour class.
+- **Map:** MapLibre's worker URL is set explicitly with `setWorkerUrl` (Vite pre-bundling breaks the default). MapLibre lives in its own `maplibre` chunk (`codeSplitting.groups` in `vite.config.ts`, alongside `charts` and `vendor`) and loads only with the lazy map page. Overlay sources and layers use the `wx-` prefix.
 
 ## Agent conventions
 
@@ -60,7 +60,7 @@ Full contracts are in `docs/ARCHITECTURE.md`; provider facts, limits and attribu
   | Locations + map | `src/features/locations/`, `src/features/weather-map/` |
   | Docs | `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md` |
 
-- Cross-feature imports go through each feature's `index.ts` only, never into another feature's files.
+- Cross-feature imports go through each feature's `index.ts` only, never into another feature's files. If another feature needs a helper, export it from the owning feature's `index.ts` (as `features/forecasts` does for `StatGrid`, `uvCategory`, `withCurrentHour` and others). Helpers used by several features belong in `src/lib`.
 
 ## Engineering rules
 

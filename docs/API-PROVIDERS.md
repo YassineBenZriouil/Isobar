@@ -95,7 +95,7 @@ Each bundle's `provenance.attribution` and `provenance.attributionUrl` hold the 
 | HTTP 400, body not JSON, Zod schema mismatch | `invalid-response` |
 | HTTP 5xx, 401/403 and other statuses | `unavailable` |
 
-TanStack cancellation is passed through unchanged, not wrapped. Hooks retry transient kinds twice and never retry `not-found` or `invalid-response`. `AbortSignal.any` needs Chrome 116, Firefox 124 or Safari 17.4 or later.
+TanStack cancellation is passed through unchanged, not wrapped. Hooks retry `network`, `rate-limit` and `unavailable` up to twice and never retry `timeout`, `not-found` or `invalid-response`. `AbortSignal.any` needs Chrome 116, Firefox 124 or Safari 17.4 or later.
 
 ## Caching (`hooks.ts`, `STALE_TIME`)
 
