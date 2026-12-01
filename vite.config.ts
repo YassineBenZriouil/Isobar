@@ -47,7 +47,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    css: false,
+    // Only the design-system copies are read (raw) by a test; all other CSS stays off in tests.
+    css: { include: [/src\/styles\/ybz\/.*\.css/, /vendor\/YBZ-Design-System\/dist\/.*\.css/] },
     exclude: [...configDefaults.exclude, "vendor/**"],
   },
 });

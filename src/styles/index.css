@@ -1,6 +1,8 @@
 @import "tailwindcss";
-@import "../../vendor/YBZ-Design-System/dist/css/tokens.css";
-@import "../../vendor/YBZ-Design-System/dist/tailwind/theme.css";
+/* Unchanged copies of the pinned YBZ dist files (the submodule is private, so hosts like
+   Vercel cannot fetch it). src/styles/ybz/ybz-copies.test.ts fails if they drift. */
+@import "./ybz/tokens.css";
+@import "./ybz/theme.css";
 
 html,
 body,
