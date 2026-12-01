@@ -11,7 +11,7 @@ import { defaultStandard } from "./airQuality";
 import { AqiTrendCard } from "./AqiTrendCard";
 import { IndexCard, PollenCard, UvCard } from "./EnvironmentCards";
 import { PollutantTable } from "./PollutantTable";
-import { usePageMeta } from "./pageMeta";
+import { usePageMeta } from "@/lib/pageMeta";
 
 export function AirQualityPage() {
   const { active } = useLocations();

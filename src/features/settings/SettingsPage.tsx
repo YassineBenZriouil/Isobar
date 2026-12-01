@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { APP_VERSION, Page } from "@/components/layout";
-import { Card, Dialog, GhostButton, SegmentedControl, type SegmentedOption } from "@/components/ui";
+import { Card, DangerButton, Dialog, GhostButton, SegmentedControl, type SegmentedOption } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   UNIT_NAMES,
@@ -112,34 +112,6 @@ function SegmentedRow<T extends string | number>({
   );
 }
 
-/** Outlined danger button: never a filled red (YBZ destructive-actions pattern). */
-function DangerButton({
-  children,
-  onClick,
-  disabled,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-tab border border-error-border",
-        "text-button-ghost text-text-primary px-3 py-[0.55rem] min-h-touch-target md:min-h-0",
-        "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
-        "enabled:hover:bg-state-hover enabled:active:bg-state-active",
-        "disabled:opacity-40 disabled:cursor-default",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
 
 type PendingConfirm = "saved" | "reset" | null;
 

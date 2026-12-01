@@ -81,7 +81,8 @@ function normalizeQuery(query: string): string {
 /** Retry transient failures twice; a 404 or a malformed response will not fix itself. */
 function retryTransient(failureCount: number, error: unknown): boolean {
   if (!(error instanceof WeatherServiceError)) return false;
-  if (error.kind === "not-found" || error.kind === "invalid-response") return false;
+  // A timeout already waited the full request timeout; retrying would triple the wait.
+  if (error.kind === "not-found" || error.kind === "invalid-response" || error.kind === "timeout") return false;
   return failureCount < 2;
 }
 

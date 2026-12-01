@@ -12,7 +12,7 @@ import {
   StaleNotice,
   TextField,
 } from "@/components/ui";
-import { usePageMeta } from "@/features/air-quality";
+import { usePageMeta } from "@/lib/pageMeta";
 import { describeQueryError, staleReason } from "@/lib/queryCopy";
 import { useOnline } from "@/lib/useOnline";
 import { ARCHIVE_FIRST_DATE, latestArchiveDate, useHistory } from "@/services/weather/hooks";
