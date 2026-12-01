@@ -18,7 +18,7 @@ Provider details (endpoints, limits, attribution, caching) are in [API-PROVIDERS
 | Charts | Recharts 3 | Hourly, AQI trend, history and comparison charts |
 | Maps | MapLibre GL 6 | OpenFreeMap vector base map recoloured to YBZ greys, radar raster overlay, grid overlays |
 | Icons | Lucide React | Outline icons, `currentColor` |
-| Dates | `Intl.DateTimeFormat` | Formatting in the location's time zone (`date-fns` is a dependency but not currently imported) |
+| Dates | `Intl.DateTimeFormat` | Formatting in the location's time zone; no date library needed |
 | Tests | Vitest + Testing Library (jsdom) | |
 
 Not used, on purpose: shadcn/ui (YBZ ships its own component recipes), a global state library (three small persisted stores are enough), a backend proxy (all required providers are keyless).
