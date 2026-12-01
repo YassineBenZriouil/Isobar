@@ -58,7 +58,7 @@ Full contracts are in `docs/ARCHITECTURE.md`; provider facts, limits and attribu
 ## Agent conventions
 
 - One agent per task. Parallel agents only when their file ownership is disjoint; tasks that touch the same files run one after another.
-- Agents do not commit. The lead commits each task on `master`, one commit per task. No branches, no worktrees.
+- Agents do not commit. The lead commits each task on `main` (the only branch), one commit per task. No other branches, no worktrees.
 - Ownership by folder:
 
   | Owner | Files |
