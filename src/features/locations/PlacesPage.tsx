@@ -10,7 +10,7 @@ import { locationsStore } from "@/stores/locations";
 import { ComparePlaces } from "./ComparePlaces";
 import { UndoNotice } from "./UndoNotice";
 import { UseMyLocationButton } from "./UseMyLocationButton";
-import { placeDetail, placeFullName, sortSaved, uniquePlaces } from "./placeLabel";
+import { placeDetail, sortSaved, uniquePlaces } from "./placeLabel";
 import { focusSearch, isApplePlatform } from "./shortcuts";
 import { useUndo } from "./useUndo";
 
@@ -216,7 +216,6 @@ function PlaceButton({
       onClick={() => {
         onOpen(place);
       }}
-      aria-label={`Show weather for ${placeFullName(place)}`}
       aria-current={isActive ? "true" : undefined}
       className={cn(
         "flex-1 min-w-0 text-left px-2 -mx-2 py-2 min-h-touch-target md:min-h-control rounded-tab",

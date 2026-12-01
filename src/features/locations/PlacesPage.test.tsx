@@ -61,9 +61,9 @@ describe("PlacesPage", () => {
     renderPage();
     const saved = screen.getByRole("region", { name: "Saved places" });
     const names = within(saved)
-      .getAllByRole("button", { name: /^Show weather for/ })
-      .map((button) => button.getAttribute("aria-label"));
-    expect(names).toEqual(["Show weather for Oslo, Norway", "Show weather for Rome, Italy"]);
+      .getAllByRole("button", { name: /^(Oslo|Rome)/ })
+      .map((button) => button.textContent);
+    expect(names).toEqual(["OsloNorway", "RomeItaly"]);
     expect(within(saved).getByRole("button", { name: "Favourite Oslo" })).toHaveAttribute("aria-pressed", "true");
 
     await user.click(within(saved).getByRole("button", { name: "Remove Rome" }));
@@ -80,7 +80,7 @@ describe("PlacesPage", () => {
     });
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole("button", { name: "Show weather for Rome, Italy" }));
+    await user.click(screen.getByRole("button", { name: /^Rome/ }));
     expect(locationsStore.getSnapshot().active.id).toBe("geonames:3");
     expect(screen.getByText("Today page")).toBeInTheDocument();
   });

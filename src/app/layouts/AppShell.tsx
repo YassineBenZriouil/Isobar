@@ -66,7 +66,7 @@ export function AppShell() {
           id={MAIN_ID}
           ref={mainRef}
           tabIndex={-1}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain outline-none"
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain outline-none"
         >
           <Outlet />
         </main>
