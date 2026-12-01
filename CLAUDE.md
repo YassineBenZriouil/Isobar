@@ -2,29 +2,70 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Design system
+
+@vendor/YBZ-Design-System/DESIGN.md
+
+The YBZ Design System (git submodule in `vendor/YBZ-Design-System`, imported above) is the authoritative UI spec. Never edit anything under `vendor/`. Before finishing any UI work, run `vendor/YBZ-Design-System/docs/governance/adoption-checklist.md` against the changed screens in both themes, at 390px and at desktop width.
+
+`UnVibeCode.md` at the repo root is the pre-rebuild design direction and is superseded by the YBZ Design System. Do not follow it, and do not edit or delete it; the user will decide what happens to it.
+
 ## Commands
 
-Standard Create React App (`react-scripts`):
+- `npm run dev` (Vite dev server), `npm run build` (`tsc -b` then `vite build`), `npm run preview`
+- `npm run typecheck`, `npm run lint`
+- `npm test` (all tests once), `npm run test:watch`
+- One file: `npx vitest run src/lib/format.test.ts`; by name: `npx vitest run -t "name"`
 
-- `npm start` — dev server at http://localhost:3000, hot reload
-- `npm test` — Jest/RTL watch mode (`npm test -- --watchAll=false` for single run)
-- `npm run build` — production build to `build/`
+Before handing work back, `npm run typecheck`, `npm run lint` and `npm test` must pass. If the submodule is missing, run `git submodule update --init`.
 
-No lint script defined; ESLint runs via CRA's built-in `react-app` config during `start`/`build`.
+## TypeScript only
 
-## Architecture
+- All application source is `.ts` / `.tsx`. No `.js` / `.jsx` app modules.
+- `strict` plus `noUncheckedIndexedAccess`: indexed access is `T | undefined`, so handle it.
+- No `any`, no `as` casts (ESLint `consistent-type-assertions: never`; `as const` is fine), no non-null `!`. Narrow with type guards, `instanceof` or Zod instead.
+- Validate every external response with Zod at the provider boundary (`fetchJson(url, schema, provider)` in `src/services/http.ts`). Persisted `localStorage` values are parsed with Zod too.
 
-Single-screen React app, no routing, no state management library, no backend.
+## Architecture essentials
 
-- `src/index.js` — mounts `App` into `#root`, imports `theme.css` before anything else
-- `src/App.js` — trivial wrapper, renders `Weather`
-- `src/Weather.js` — entire app logic lives here: fetches current weather from OpenWeatherMap (`api.openweathermap.org/data/2.5/weather`) by city name, holds state (`weatherData`, `city`, `error`, `hasReading`, `isLoading`) via `useState`/`useEffect`, fetches London on mount, refetches on form submit
-- `src/WeatherIcon.js` — monochrome inline-SVG line icons keyed by condition family (`clear`, `clouds`, `rain`, `snow`, `thunderstorm`, `mist`, `default`)
-- `src/theme.css` — the Global Colors Location: CSS custom properties for color, font, radius, shadow and motion (`--color-*`, `--font-*`, `--radius`, `--shadow-panel`, `--ease`). Every other stylesheet must read tokens from here, not hardcode new values (per `UnVibeCode.md`)
-- `src/Weather.css` — layout and component styling, built on the `theme.css` tokens
+Full contracts are in `docs/ARCHITECTURE.md`; provider facts, limits and attribution in `docs/API-PROVIDERS.md`.
 
-Design direction is committed in `UnVibeCode.md`: industrial-mono, instrument-panel aesthetic (flat panel, hard offset shadow, monospace data readouts, one accent color). Read that file before touching any UI — it bans the typical AI-generated look (glassmorphism, gradient text, soft gray-border-plus-shadow cards, Bootstrap blue, stock-photo backgrounds, etc).
+- **Data flow:** components → hooks in `src/services/weather/hooks.ts` (TanStack Query) → `providerRegistry` / provider adapters → `fetchJson` + Zod → normalised models in `src/services/weather/models`. Components never call `fetch` and never import an adapter. New data means a new adapter plus a new hook.
+- **Units and time:** models hold canonical units (°C, km/h, mm, hPa, metres, percent, µg/m³, seconds) and instants as epoch ms. Convert only at render time through `@/lib/format` / `@/lib/units`, and always format times in the location's IANA zone (`bundle.timezone`), never the browser's.
+- **Missing data is `null`, never 0.** A measured 0 is real. Formatters render `null` as an em dash read as "not available".
+- **Provenance:** every bundle carries `provenance`; show its attribution next to the data (`SourceNote`). Never drop attribution required by a provider's licence.
+- **Fallback:** only forecasts fall back, from Open-Meteo to OpenWeatherMap, on `network` / `timeout` / `rate-limit` / `unavailable`, only when `VITE_OPENWEATHERMAP_API_KEY` is set. The fallback bundle is current conditions only (`isFallback: true`, empty `hourly` / `daily`). Never merge data from two providers into one bundle.
+- **Errors:** adapters throw `WeatherServiceError` with a `kind`; the UI maps kinds to copy (what happened, then what to do). `not-found` and `invalid-response` are never retried.
+- **Stores** (`@/stores`, `useSyncExternalStore` over `createPersistedStore`): `usePreferences` → `localStorage["weather.preferences"]`, `useLocations` → `localStorage["weather.locations"]`, `useTheme` → `localStorage["theme"]` (raw string `dark` / `light` / `auto`, read by the pre-paint script in `index.html`, so keep it a plain string).
+- **Routes:** `APP_ROUTES` in `src/app/router/routes.ts` is the one registry. It drives the route table, the sidebar (all entries) and the phone tab bar (first five). Add a page by adding an entry there.
+- **Pages** render inside `Page` from `@/components/layout` with a `width`: `panel`, `wide`, `dashboard` (default) or `full` (map only).
+- **Styling:** tokens only. Use the YBZ Tailwind token utilities (`bg-surface-card`, `text-text-muted`, ...) or `var(--c-*)` / `var(--ybz-*)`. No hex, no `rgb()`, no `dark:` variants: the `.light` class on `<html>` switches every token. No colour beyond black, white and greys (error red only for errors).
+- **JavaScript reads tokens in two places only:** the map palette in `features/weather-map/mapStyle.ts` (`getComputedStyle`, re-applied on theme change because MapLibre cannot read CSS variables) and the pre-paint script in `index.html`, whose two hex values are mirrored by `THEME_COLOR` in `src/stores/theme.ts`.
+- **Charts:** build with `@/components/charts` (`ChartFrame`, `seriesLineProps`, axis and grid props, `chartTooltipProps`). Series are told apart by grey level plus stroke style and marker (`SERIES_STYLES`), never hue; lines use `currentColor` with a text-colour class.
+- **Map:** MapLibre's worker URL is set explicitly with `setWorkerUrl` (Vite pre-bundling breaks the default). The map page is lazy-loaded. Overlay sources and layers use the `wx-` prefix.
 
-`Weather.js` maps the API's free-text weather description to a condition family (`conditionFamily`/`CONDITION_FAMILIES`) that both `WeatherIcon` and any future condition-based styling key off. Temperature is returned in Kelvin by the API and converted to Celsius inline (`- 273.15`); wind speed is converted from m/s to km/h inline (`* 3.6`).
+## Agent conventions
 
-The OpenWeatherMap API key is read from `process.env.REACT_APP_WEATHER_API_KEY` (`.env`, gitignored). `.env.example` documents the variable. The key was previously hardcoded and committed in `src/Weather.js` history — it should be rotated in the OpenWeatherMap dashboard since it's already exposed.
+- One agent per task. Parallel agents only when their file ownership is disjoint; tasks that touch the same files run one after another.
+- Agents do not commit. The lead commits each task on `master`, one commit per task. No branches, no worktrees.
+- Ownership by folder:
+
+  | Owner | Files |
+  |---|---|
+  | Foundation | `src/stores/`, `src/lib/`, `src/components/ui/`, `src/components/weather/`, `src/components/charts/`, `src/styles/`, `src/test/`, config files |
+  | Shell | `src/app/`, `src/components/layout/`, `src/features/settings/`, `index.html` |
+  | Data layer | `src/services/`, `docs/API-PROVIDERS.md` |
+  | Current + forecasts | `src/features/current-weather/`, `src/features/forecasts/`, `src/features/insights/` |
+  | Environment | `src/features/air-quality/`, `src/features/history/` |
+  | Locations + map | `src/features/locations/`, `src/features/weather-map/` |
+  | Docs | `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md` |
+
+- Cross-feature imports go through each feature's `index.ts` only, never into another feature's files.
+
+## Engineering rules
+
+- No new dependency without a stated reason it is needed; prefer what is already installed.
+- Prefer keyless providers. Anything `VITE_*` is compiled into the public bundle, so it can never hold a secret.
+- Never fabricate data: no placeholder numbers, no estimated values presented as data, no fake alerts. If a provider does not supply something, show that it is not available.
+- Copy: sentence case, British English, no exclamation marks, no emoji. Error copy says what happened, then what to do, and never blames the user.
+- Tests sit next to the code (`*.test.ts(x)`). Service tests that need no DOM start with `// @vitest-environment node`; provider tests use the fixtures in `src/services/weather/__fixtures__/`.

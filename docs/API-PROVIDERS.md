@@ -21,7 +21,7 @@ Each bundle's `provenance.attribution` and `provenance.attributionUrl` hold the 
 
 **Free tier (non-commercial only):** under 10,000 calls per day, 5,000 per hour and 600 per minute, counted per IP. A multi-location request counts as several calls (see Map grid). Commercial use needs a paid plan. HTTP 429 maps to `rate-limit`.
 
-**Time:** every request uses `timeformat=unixtime`, so instants arrive as epoch seconds and are converted to epoch ms. Forecast, air-quality and archive requests also use `timezone=auto`. The response then carries the IANA `timezone` and `utc_offset_seconds`. Daily boundaries use the fixed offset that applied at request time; the docs say DST changes inside the range are ignored. `DailyPoint.date` is therefore derived as `(time + utc_offset_seconds)` read as a UTC date, which matches the API's own day exactly. Render instants with `Intl` in `bundle.timezone`, never in the browser's zone.
+**Time:** every forecast, air-quality, archive and map-grid request uses `timeformat=unixtime`, so instants arrive as epoch seconds and are converted to epoch ms. Forecast, air-quality and archive requests also use `timezone=auto`. The response then carries the IANA `timezone` and `utc_offset_seconds`. Daily boundaries use the fixed offset that applied at request time; the docs say DST changes inside the range are ignored. `DailyPoint.date` is therefore derived as `(time + utc_offset_seconds)` read as a UTC date, which matches the API's own day exactly. Render instants with `Intl` in `bundle.timezone`, never in the browser's zone.
 
 **Nulls:** missing steps inside arrays are `null` and stay `null`. A null `weather_code` becomes condition family `unknown`.
 
