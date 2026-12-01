@@ -222,6 +222,8 @@ export interface RadarBundle {
   frames: RadarFrame[];
   /** Max zoom the provider serves radar tiles at. */
   maxZoom: number;
+  /** Pixel size of each tile (MapLibre raster source `tileSize`). 256 when absent. */
+  tileSize?: number;
   provenance: Provenance;
 }
 

@@ -51,8 +51,9 @@ src/
       normalization/           WMO / OWM code → ConditionFamily, AQI categories
       hooks.ts                 TanStack Query hooks (the UI's entry point to data)
     geocoding/                 place search
+    http.ts                    fetch with timeout, error-kind mapping
   stores/                      preferences + locations (localStorage-backed)
-  lib/                         units, formatting, http (fetch with timeout), storage
+  lib/                         units, formatting, storage
   styles/index.css             Tailwind + YBZ imports, base styles
   test/setup.ts
 ```
@@ -78,7 +79,7 @@ component ──> hooks.ts (TanStack Query) ──> providerRegistry ──> pro
 |---|---|---|
 | `useForecast(location, { days })` | `UseQueryResult<ForecastBundle, WeatherServiceError>` | `days` is 7 or 14; 48 hourly points |
 | `useAirQuality(location)` | `UseQueryResult<AirQualityBundle, WeatherServiceError>` | |
-| `useHistory(location, { startDate, endDate })` | `UseQueryResult<HistoryBundle, WeatherServiceError>` | local dates, archive lags ~5 days |
+| `useHistory(location, { startDate, endDate })` | `UseQueryResult<HistoryBundle, WeatherServiceError>` | local dates; ERA5 archive, end date clamped to `latestArchiveDate` (`ARCHIVE_LAG_DAYS` = 7) |
 | `useLocationSearch(query)` | `UseQueryResult<GeoLocation[], WeatherServiceError>` | disabled below 2 characters |
 | `useRadarFrames()` | `UseQueryResult<RadarBundle, WeatherServiceError>` | |
 | `useMapGrid(bounds, enabled)` | `UseQueryResult<GridBundle, WeatherServiceError>` | samples a coarse grid in the bounds |
