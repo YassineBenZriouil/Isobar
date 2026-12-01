@@ -1,0 +1,58 @@
+/* Motion the Tailwind utilities cannot express. Durations come from YBZ tokens, which
+ * dist/css/tokens.css sets to 0ms under prefers-reduced-motion. */
+
+@keyframes ybz-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(calc(-1 * var(--ybz-motion-shake-distance)));
+  }
+  75% {
+    transform: translateX(var(--ybz-motion-shake-distance));
+  }
+}
+
+.ybz-shake {
+  animation: ybz-shake var(--ybz-motion-duration-shake) var(--ybz-motion-easing-linear);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ybz-shake {
+    animation: none;
+  }
+}
+
+/* Dialog: card and scrim fade together (250ms, ease-out). No scale, no slide. */
+.ybz-dialog {
+  opacity: 0;
+  transition:
+    opacity var(--ybz-dialog-duration) var(--ybz-dialog-easing),
+    overlay var(--ybz-dialog-duration) allow-discrete,
+    display var(--ybz-dialog-duration) allow-discrete;
+}
+
+.ybz-dialog[open] {
+  opacity: 1;
+}
+
+.ybz-dialog::backdrop {
+  background: var(--ybz-dialog-scrim);
+  opacity: 0;
+  transition:
+    opacity var(--ybz-dialog-duration) var(--ybz-dialog-easing),
+    overlay var(--ybz-dialog-duration) allow-discrete,
+    display var(--ybz-dialog-duration) allow-discrete;
+}
+
+.ybz-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .ybz-dialog[open],
+  .ybz-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
