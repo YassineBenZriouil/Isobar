@@ -2,11 +2,12 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 import { Card, EmptyState, ErrorState, LoadingNotice, Meter, StaleNotice } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
+import { describeQueryError, staleReason } from "@/lib/queryCopy";
+import { useOnline } from "@/lib/useOnline";
 import { useAirQuality } from "@/services/weather/hooks";
 import type { GeoLocation } from "@/services/weather/models";
 import { useLocations } from "@/stores";
 import { defaultStandard, STANDARD_SHORT_NAMES } from "./airQuality";
-import { errorCopy, staleReason } from "./queryState";
 
 export interface AirQualitySummaryCardProps {
   /** Defaults to the active location. */
@@ -46,11 +47,12 @@ function SummaryBody({
   query: ReturnType<typeof useAirQuality>;
   standard: ReturnType<typeof defaultStandard>;
 }) {
+  const online = useOnline();
   const { data, error } = query;
 
   if (data === undefined) {
     if (error !== null) {
-      const copy = errorCopy(error.kind, "air quality data");
+      const copy = describeQueryError(error, "air quality data", online);
       return (
         <ErrorState
           title={copy.title}
@@ -67,7 +69,7 @@ function SummaryBody({
 
   const reading = data[standard];
   const name = STANDARD_SHORT_NAMES[standard];
-  const stale = staleReason(query);
+  const stale = staleReason({ online, isError: query.isError, hasData: true });
 
   if (reading.value === null) {
     return (

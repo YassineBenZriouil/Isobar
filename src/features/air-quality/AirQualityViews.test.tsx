@@ -116,7 +116,7 @@ describe("AirQualitySummaryCard", () => {
     stubFetch(jsonResponse({}, 400));
     const { wrapper } = setup();
     render(<AirQualitySummaryCard />, { wrapper });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read the air quality data that came back.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The weather service sent air quality data in a form the app couldn't read.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
@@ -128,6 +128,9 @@ describe("AirQualityPage", () => {
     render(<AirQualityPage />, { wrapper });
 
     expect(screen.getByRole("heading", { level: 1, name: "Air quality" })).toBeInTheDocument();
+    expect(screen.getByText(/^England, United Kingdom · .+ local time · Updated .+$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Europe\/London/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Reading for /)).toBeInTheDocument();
     expect(screen.getByText(/European Air Quality Index \(EEA\)/)).toBeInTheDocument();
     expect(screen.getByText("Source: Open-Meteo Air Quality API, CAMS model data.")).toBeInTheDocument();
 
@@ -137,6 +140,10 @@ describe("AirQualityPage", () => {
     expect(within(pm25).getByText("15")).toBeInTheDocument();
     const pm10 = within(table).getByRole("row", { name: /PM10/ });
     expect(within(pm10).getByText("Within guideline")).toBeInTheDocument();
+    // Phone layout: the same comparison as stacked rows, nothing off-screen.
+    const list = screen.getByRole("list", { name: "Pollutants against WHO guideline levels" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(list).getByText("Above guideline")).toBeInTheDocument();
     expect(screen.getByText("1 of 6 pollutants is above the WHO guideline level.")).toBeInTheDocument();
 
     expect(screen.getByText("No sun protection is needed.")).toBeInTheDocument();

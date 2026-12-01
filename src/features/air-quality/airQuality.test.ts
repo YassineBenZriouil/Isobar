@@ -1,4 +1,3 @@
-import { WeatherServiceError } from "@/services/weather/models";
 import {
   compareWithGuideline,
   defaultStandard,
@@ -8,7 +7,6 @@ import {
   uvCategory,
   WHO_GUIDELINES,
 } from "./airQuality";
-import { errorCopy, staleReason } from "./queryState";
 
 describe("defaultStandard", () => {
   it("uses the US AQI in the United States and the European index elsewhere", () => {
@@ -100,26 +98,5 @@ describe("trendExtremes", () => {
     ];
     expect(trendExtremes(points, (p) => p.v)).toEqual({ min: 5, max: 30, maxTime: 3, count: 4 });
     expect(trendExtremes([{ time: 1, v: null }], (p) => p.v)).toBeNull();
-  });
-});
-
-describe("query state", () => {
-  it("has no stale reason without data or when fresh", () => {
-    expect(staleReason({ data: undefined, isRefetchError: true, fetchStatus: "idle" })).toBeNull();
-    expect(staleReason({ data: {}, isRefetchError: false, fetchStatus: "idle" })).toBeNull();
-  });
-
-  it("flags failed refreshes and paused (offline) queries", () => {
-    expect(staleReason({ data: {}, isRefetchError: true, fetchStatus: "idle" })).toBe("refresh-failed");
-    expect(staleReason({ data: {}, isRefetchError: false, fetchStatus: "paused" })).toBe("offline");
-  });
-
-  it("says what happened and what to do for each error kind", () => {
-    const error = new WeatherServiceError("network", "open-meteo", "x");
-    expect(errorCopy(error.kind, "air quality data")).toEqual({
-      title: "Couldn't load air quality data.",
-      body: "Check your connection and try again.",
-    });
-    expect(errorCopy("rate-limit", "x").body).toBe("Wait a minute, then try again.");
   });
 });

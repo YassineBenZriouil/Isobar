@@ -88,6 +88,8 @@ describe("HistoryPage", () => {
     expect(screen.getByText(/^Observed data ends on .+\. Recent days are added as the archive updates\.$/)).toBeInTheDocument();
     expect(screen.getByText("Loading observed history…")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "30 days" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("combobox", { name: "Date range" })).toHaveValue("30d");
+    expect(screen.getByText(/ local time$/)).toBeInTheDocument();
   });
 
   it("shows summary figures, observed labels and a data table", () => {
@@ -106,6 +108,8 @@ describe("HistoryPage", () => {
     expect(screen.getByText("Loading the comparison…")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Days by condition" })).toHaveTextContent("Rain1 day");
     expect(screen.getByRole("table", { name: "Observed daily values" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Observed daily values, scrollable" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByText(/ local time · Updated /)).toBeInTheDocument();
     expect(screen.getByText("Data table · Observed")).toBeInTheDocument();
   });
 
@@ -127,7 +131,7 @@ describe("HistoryPage", () => {
     routeFetch(jsonResponse({ error: true, reason: "Bad request" }, 400));
     const { wrapper } = setup();
     render(<HistoryPage />, { wrapper });
-    expect(await screen.findByText("Couldn't read the observed history that came back.")).toBeInTheDocument();
+    expect(await screen.findByText("The weather service sent observed history in a form the app couldn't read.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 

@@ -10,11 +10,10 @@ import {
   type SeriesIndex,
 } from "@/components/charts";
 import { Card } from "@/components/ui";
-import { formatDay, formatNumber, formatPrecipitation, formatTemperature, formatWind } from "@/lib/format";
+import { formatDay, formatNumber, formatPrecipitation, formatShortDate, formatTemperature, formatWind } from "@/lib/format";
 import { convertPrecipitation, convertTemperature, convertWind, UNIT_SYMBOLS } from "@/lib/units";
 import type { HistoricalDay } from "@/services/weather/models";
 import type { Preferences } from "@/stores";
-import { formatShortDate } from "./dates";
 import type { HistorySummary } from "./historyStats";
 
 /** A legend entry drawn with the series' own stroke, so the key carries both cues. */

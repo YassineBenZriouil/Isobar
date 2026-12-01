@@ -1,6 +1,20 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { Page } from "@/components/layout";
-import { Button, Card, EmptyState, ErrorState, LoadingNotice, SegmentedControl, SourceNote, StaleNotice, TextField } from "@/components/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingNotice,
+  SegmentedControl,
+  Select,
+  SourceNote,
+  StaleNotice,
+  TextField,
+} from "@/components/ui";
+import { usePageMeta } from "@/features/air-quality";
+import { describeQueryError, staleReason } from "@/lib/queryCopy";
+import { useOnline } from "@/lib/useOnline";
 import { ARCHIVE_FIRST_DATE, latestArchiveDate, useHistory } from "@/services/weather/hooks";
 import type { GeoLocation, HistoryBundle } from "@/services/weather/models";
 import { useLocations, usePreferences, type Preferences } from "@/stores";
@@ -17,7 +31,6 @@ import {
 } from "./historyRange";
 import { summariseHistory } from "./historyStats";
 import { ConditionCountsCard, HistoryTable, SummaryFiguresCard } from "./HistorySummaryCards";
-import { errorCopy, staleReason } from "./queryState";
 
 type RangeMode = RangePreset | "custom";
 
@@ -25,10 +38,6 @@ const MODE_OPTIONS: readonly { value: RangeMode; label: string }[] = [
   ...RANGE_PRESETS.map(({ value, label }) => ({ value, label })),
   { value: "custom", label: "Custom" },
 ];
-
-function placeName(location: GeoLocation): string {
-  return location.country === null ? location.name : `${location.name}, ${location.country}`;
-}
 
 export function HistoryPage() {
   const { active } = useLocations();
@@ -43,25 +52,37 @@ function HistoryContent({ location }: { location: GeoLocation }) {
 
   const range = mode === "custom" ? custom : presetRange(mode, latest);
   const query = useHistory(location, range);
+  const meta = usePageMeta(location, query.data?.timezone ?? null, query.data?.provenance.fetchedAt ?? null);
+
+  const changeMode = (next: RangeMode) => {
+    if (next === "custom") setCustom(range);
+    setMode(next);
+  };
 
   return (
-    <Page
-      title="History"
-      meta={`${placeName(location)} · ${formatIsoDate(range.startDate)} to ${formatIsoDate(range.endDate)}`}
-      width="dashboard"
-    >
+    <Page title="History" meta={meta} width="dashboard">
       <div className="flex flex-col gap-4">
         <Card label="Range">
-          <SegmentedControl<RangeMode>
+          {/* Five options do not fit a phone-width track, so phones get the native picker (as on the Map page). */}
+          <div className="hidden md:block">
+            <SegmentedControl<RangeMode> label="Date range" options={MODE_OPTIONS} value={mode} onChange={changeMode} />
+          </div>
+          <Select
+            className="md:hidden"
             label="Date range"
-            options={MODE_OPTIONS}
+            hideLabel
             value={mode}
-            onChange={(next) => {
-              if (next === "custom") setCustom(range);
-              setMode(next);
+            onChange={(event) => {
+              const next = MODE_OPTIONS.find((option) => option.value === event.target.value);
+              if (next) changeMode(next.value);
             }}
-            className="overflow-x-auto"
-          />
+          >
+            {MODE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
           {mode === "custom" && (
             <CustomRangeForm
               initial={custom}
@@ -71,12 +92,20 @@ function HistoryContent({ location }: { location: GeoLocation }) {
               }}
             />
           )}
-          <p className="mt-4 text-body text-text-muted">
+          <p className="mt-4 text-body text-text-secondary tabular-nums">
+            {formatIsoDate(range.startDate)} to {formatIsoDate(range.endDate)}
+          </p>
+          <p className="mt-1 text-body text-text-muted">
             Observed data ends on {formatIsoDate(latest)}. Recent days are added as the archive updates.
           </p>
         </Card>
-        <HistoryResults query={query} requested={range} latest={latest} preferences={preferences} />
-        <ForecastComparisonCard location={location} preferences={preferences} />
+        <HistoryResults
+          query={query}
+          requested={range}
+          latest={latest}
+          preferences={preferences}
+          comparison={<ForecastComparisonCard location={location} preferences={preferences} />}
+        />
       </div>
     </Page>
   );
@@ -151,44 +180,56 @@ function HistoryResults({
   requested,
   latest,
   preferences,
+  comparison,
 }: {
   query: ReturnType<typeof useHistory>;
   requested: DateRange;
   latest: string;
   preferences: Preferences;
+  /** The forecast comparison card, placed before the data table and the source note. */
+  comparison: ReactNode;
 }) {
+  const online = useOnline();
   const { data, error } = query;
   if (data === undefined) {
+    let state;
     if (error === null) {
-      return (
-        <Card>
-          <LoadingNotice>Loading observed history…</LoadingNotice>
-        </Card>
+      state = <LoadingNotice>Loading observed history…</LoadingNotice>;
+    } else if (error.kind === "not-found") {
+      // The one override of the shared copy: it can say which dates are covered.
+      state = (
+        <EmptyState
+          title="No observed data for these dates yet"
+          body={`Observed data ends on ${formatIsoDate(latest)}. Choose a range that ends on or before that day.`}
+        />
       );
-    }
-    if (error.kind === "not-found") {
-      return (
-        <Card>
-          <EmptyState
-            title="No observed data for these dates yet"
-            body={`Observed data ends on ${formatIsoDate(latest)}. Choose a range that ends on or before that day.`}
-          />
-        </Card>
-      );
-    }
-    return (
-      <Card>
+    } else {
+      state = (
         <ErrorState
-          {...errorCopy(error.kind, "observed history")}
+          {...describeQueryError(error, "observed history", online)}
           onRetry={() => {
             void query.refetch();
           }}
           retrying={query.isFetching}
         />
-      </Card>
+      );
+    }
+    return (
+      <>
+        <Card>{state}</Card>
+        {comparison}
+      </>
     );
   }
-  return <HistoryData bundle={data} requested={requested} stale={staleReason(query)} preferences={preferences} />;
+  return (
+    <HistoryData
+      bundle={data}
+      requested={requested}
+      stale={staleReason({ online, isError: query.isError, hasData: true })}
+      preferences={preferences}
+      comparison={comparison}
+    />
+  );
 }
 
 function HistoryData({
@@ -196,20 +237,25 @@ function HistoryData({
   requested,
   stale,
   preferences,
+  comparison,
 }: {
   bundle: HistoryBundle;
   requested: DateRange;
   stale: ReturnType<typeof staleReason>;
   preferences: Preferences;
+  comparison: ReactNode;
 }) {
   const { days, timezone } = bundle;
   const clamped = bundle.endDate !== requested.endDate || bundle.startDate !== requested.startDate;
 
   if (days.length === 0) {
     return (
-      <Card>
-        <EmptyState title="No observed days in this range" body="Choose a longer or earlier range." />
-      </Card>
+      <>
+        <Card>
+          <EmptyState title="No observed days in this range" body="Choose a longer or earlier range." />
+        </Card>
+        {comparison}
+      </>
     );
   }
 
@@ -233,6 +279,7 @@ function HistoryData({
         <PrecipitationChart {...chartProps} />
         <WindChart {...chartProps} />
       </div>
+      {comparison}
       <HistoryTable days={days} timezone={timezone} preferences={preferences} />
       <SourceNote provenance={bundle.provenance} />
       <p className="-mt-2 text-caption text-text-muted">{bundle.provenance.product}. Observed values are reanalysis of measurements, not forecasts.</p>

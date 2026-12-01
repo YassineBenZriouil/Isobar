@@ -1,16 +1,16 @@
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame, chartTooltipProps, gridProps, seriesLineProps, xAxisProps, yAxisProps } from "@/components/charts";
 import { Card, DataRow, ErrorState, LoadingNotice } from "@/components/ui";
-import { formatDay, formatNumber, formatTemperature } from "@/lib/format";
+import { formatDay, formatNumber, formatShortDate, formatTemperature } from "@/lib/format";
+import { describeQueryError } from "@/lib/queryCopy";
 import { convertTemperature, UNIT_SYMBOLS } from "@/lib/units";
+import { useOnline } from "@/lib/useOnline";
 import { useForecast, useHistory } from "@/services/weather/hooks";
 import type { GeoLocation } from "@/services/weather/models";
 import type { Preferences } from "@/stores";
-import { formatShortDate } from "./dates";
 import { KindTag, SeriesKey } from "./HistoryCharts";
 import { sameDateLastYear } from "./historyRange";
 import { buildComparison, mean, type ComparisonRow } from "./historyStats";
-import { errorCopy } from "./queryState";
 
 export const COMPARISON_DAYS = 7;
 
@@ -20,6 +20,7 @@ export const COMPARISON_DAYS = 7;
  * forecast data on this page.
  */
 export function ForecastComparisonCard({ location, preferences }: { location: GeoLocation; preferences: Preferences }) {
+  const online = useOnline();
   const forecast = useForecast(location, { days: preferences.forecastDays });
   const forecastDays = forecast.data?.daily.slice(0, COMPARISON_DAYS) ?? [];
   const first = forecastDays[0];
@@ -39,7 +40,7 @@ export function ForecastComparisonCard({ location, preferences }: { location: Ge
     body =
       failed !== null ? (
         <ErrorState
-          {...errorCopy(failed.kind, "comparison data")}
+          {...describeQueryError(failed, "comparison data", online)}
           onRetry={() => {
             if (forecast.isError) void forecast.refetch();
             if (observed.isError) void observed.refetch();

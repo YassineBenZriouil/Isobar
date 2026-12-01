@@ -18,16 +18,19 @@ const STANDARD_OPTIONS = [
 
 export function IndexCard({
   reading,
+  readingTime,
   standard,
   onStandardChange,
 }: {
   reading: AqiReading;
+  /** Local clock time of the model hour the reading is for, e.g. "11:00". */
+  readingTime: string;
   standard: AqiStandard;
   onStandardChange: (standard: AqiStandard) => void;
 }) {
   const value = formatNumber(reading.value);
   return (
-    <Card label="Index">
+    <Card label="Index" actions={<p className="text-caption text-text-muted tabular-nums">Reading for {readingTime}</p>}>
       <SegmentedControl<AqiStandard>
         label="Air quality index standard"
         options={STANDARD_OPTIONS}

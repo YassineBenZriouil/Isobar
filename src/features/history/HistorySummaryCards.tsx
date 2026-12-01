@@ -116,7 +116,16 @@ export function HistoryTable({
         <span className="text-caption normal-case tracking-normal group-open:hidden">Show</span>
         <span className="text-caption normal-case tracking-normal hidden group-open:inline">Hide</span>
       </summary>
-      <div className="overflow-x-auto px-card-padding-mobile md:px-card-padding pb-card-padding-mobile md:pb-card-padding">
+      <p className="md:hidden px-card-padding-mobile pb-2 text-caption text-text-muted" aria-hidden="true">
+        Scroll sideways for every column →
+      </p>
+      {/* Focusable so keyboard users can scroll it; on phones the seven columns are wider than the card. */}
+      <div
+        role="region"
+        aria-label="Observed daily values, scrollable"
+        tabIndex={0}
+        className="overflow-x-auto mx-card-padding-mobile md:mx-card-padding mb-card-padding-mobile md:mb-card-padding rounded-control outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
         <table className="w-full min-w-[36rem] text-[0.8rem] text-text-secondary tabular-nums border-collapse">
           <caption className="sr-only">Observed daily values</caption>
           <thead>

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Page } from "@/components/layout";
 import { Card, ErrorState, LoadingNotice, SourceNote, StaleNotice } from "@/components/ui";
 import { formatTime } from "@/lib/format";
+import { describeQueryError, staleReason } from "@/lib/queryCopy";
+import { useOnline } from "@/lib/useOnline";
 import { useAirQuality, useForecast } from "@/services/weather/hooks";
 import type { AqiStandard, GeoLocation } from "@/services/weather/models";
 import { useLocations, usePreferences } from "@/stores";
@@ -9,11 +11,7 @@ import { defaultStandard } from "./airQuality";
 import { AqiTrendCard } from "./AqiTrendCard";
 import { IndexCard, PollenCard, UvCard } from "./EnvironmentCards";
 import { PollutantTable } from "./PollutantTable";
-import { errorCopy, staleReason } from "./queryState";
-
-function placeName(location: GeoLocation): string {
-  return location.country === null ? location.name : `${location.name}, ${location.country}`;
-}
+import { usePageMeta } from "./pageMeta";
 
 export function AirQualityPage() {
   const { active } = useLocations();
@@ -26,12 +24,9 @@ function AirQualityContent({ location }: { location: GeoLocation }) {
   const query = useAirQuality(location);
   const forecast = useForecast(location, { days: preferences.forecastDays });
   const [standard, setStandard] = useState<AqiStandard>(() => defaultStandard(location));
+  const online = useOnline();
   const { data, error } = query;
-
-  const meta =
-    data === undefined
-      ? placeName(location)
-      : `${placeName(location)} · ${formatTime(data.time, data.timezone, preferences)} · ${data.timezone}`;
+  const meta = usePageMeta(location, data?.timezone ?? null, data?.provenance.fetchedAt ?? null);
 
   if (data === undefined) {
     return (
@@ -39,7 +34,7 @@ function AirQualityContent({ location }: { location: GeoLocation }) {
         <Card>
           {error !== null ? (
             <ErrorState
-              {...errorCopy(error.kind, "air quality data")}
+              {...describeQueryError(error, "air quality data", online)}
               onRetry={() => {
                 void query.refetch();
               }}
@@ -53,7 +48,7 @@ function AirQualityContent({ location }: { location: GeoLocation }) {
     );
   }
 
-  const stale = staleReason(query);
+  const stale = staleReason({ online, isError: query.isError, hasData: true });
   const todayMax = forecast.data?.daily[0]?.uvIndexMax ?? null;
 
   return (
@@ -61,8 +56,13 @@ function AirQualityContent({ location }: { location: GeoLocation }) {
       {stale !== null && (
         <StaleNotice className="mb-4" fetchedAt={data.provenance.fetchedAt} timezone={data.timezone} reason={stale} />
       )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <IndexCard reading={data[standard]} standard={standard} onStandardChange={setStandard} />
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <IndexCard
+          reading={data[standard]}
+          readingTime={formatTime(data.time, data.timezone, preferences)}
+          standard={standard}
+          onStandardChange={setStandard}
+        />
         <UvCard current={data.uvIndex} todayMax={todayMax} />
         <div className="md:col-span-2 min-w-0">
           <PollutantTable pollutants={data.pollutants} />
