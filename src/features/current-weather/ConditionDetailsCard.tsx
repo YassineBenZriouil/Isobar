@@ -1,6 +1,5 @@
 import { Card } from "@/components/ui";
-import { StatGrid, type Stat } from "@/features/forecasts/StatGrid";
-import { uvCategory } from "@/features/forecasts/forecastMath";
+import { StatGrid, uvCategory, type Stat } from "@/features/forecasts";
 import {
   formatDistance,
   formatDuration,

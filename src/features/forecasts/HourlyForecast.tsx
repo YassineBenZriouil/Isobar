@@ -4,15 +4,20 @@ import { Card, DisplayValue, SegmentedControl, type SegmentedOption } from "@/co
 import { ConditionIcon, WindDirection } from "@/components/weather";
 import { cn } from "@/lib/cn";
 import { formatPercent, formatPrecipitation, formatTemperature, formatTime, formatWind } from "@/lib/format";
-import type { DailyPoint, HourlyPoint } from "@/services/weather/models";
+import type { CurrentConditions, DailyPoint, HourlyPoint } from "@/services/weather/models";
 import type { Preferences } from "@/stores/preferences";
-import { hoursInRange, sunEventsBetween, type HourlyRange, type SunEvent } from "./forecastMath";
+import { hoursInRange, sunEventsBetween, withCurrentHour, type HourlyRange, type SunEvent } from "./forecastMath";
 import { HourlyChart } from "./HourlyChart";
 
 export interface HourlyForecastProps {
   hourly: readonly HourlyPoint[];
   /** For sunrise and sunset inside the range. */
   daily: readonly DailyPoint[];
+  /**
+   * Current conditions: the hour under way ("Now") shows these temperature, wind and condition
+   * values so it matches the headline. Its chance of precipitation stays the hour's.
+   */
+  current?: CurrentConditions | null;
   timezone: string;
   preferences: Preferences;
   className?: string;
@@ -41,9 +46,9 @@ function listItems(points: readonly HourlyPoint[], events: readonly SunEvent[]):
 }
 
 /** The next 12, 24 or 48 hours: a chart for the shape, a scrollable list for the numbers. */
-export function HourlyForecast({ hourly, daily, timezone, preferences, className }: HourlyForecastProps) {
+export function HourlyForecast({ hourly, daily, current, timezone, preferences, className }: HourlyForecastProps) {
   const [range, setRange] = useState<HourlyRange>(24);
-  const points = hoursInRange(hourly, range);
+  const points = hoursInRange(withCurrentHour(hourly, current), range);
   const first = points[0];
   const last = points[points.length - 1];
   const events = first && last ? sunEventsBetween(daily, first.time, last.time + HOUR - 1) : [];

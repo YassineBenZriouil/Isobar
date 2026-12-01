@@ -43,14 +43,19 @@ describe("rainSoon", () => {
     expect(rainSoon(hourly, ctx)).toEqual({
       id: "rain-soon",
       title: "Rain likely from 15:00",
-      detail: "70% chance, 0.6 mm forecast for that hour.",
+      detail: "70% chance, about 0.6 mm expected.",
     });
   });
 
   it("counts 0.2 mm as rain even with a low or missing probability", () => {
     const hourly = hours(24, (i) => (i === 3 ? { precipitationProbability: null, precipitation: 0.2 } : dry()));
     expect(rainSoon(hourly, ctx)?.title).toBe("Rain likely from 13:00");
-    expect(rainSoon(hourly, ctx)?.detail).toBe("0.2 mm forecast for that hour.");
+    expect(rainSoon(hourly, ctx)?.detail).toBe("About 0.2 mm expected.");
+  });
+
+  it("leaves out an amount of zero", () => {
+    const hourly = hours(24, (i) => (i === 2 ? { precipitationProbability: 90, precipitation: 0 } : dry()));
+    expect(rainSoon(hourly, ctx)?.detail).toBe("90% chance.");
   });
 
   it("says this hour when the current hour qualifies", () => {
@@ -72,32 +77,45 @@ describe("rainSoon", () => {
 });
 
 describe("warmestHourToday", () => {
+  // Current conditions cooler than every hour, so the hourly values decide unless a test says otherwise.
+  const cool = current({ temperature: 0, apparentTemperature: null });
+
   it("names the warmest remaining hour today", () => {
     const hourly = hours(24, (i) => ({ temperature: i === 4 ? 14 : 9, apparentTemperature: i === 4 ? 12 : 7 }));
-    expect(warmestHourToday(hourly, ctx)).toEqual({
+    expect(warmestHourToday({ current: cool, hourly }, ctx)).toEqual({
       id: "warmest-hour",
       title: "Warmest around 14:00",
-      detail: "14°C forecast, feels like 12°C.",
+      detail: "Expected to reach 14°C, feels like 12°C.",
     });
   });
 
   it("does not count tomorrow's hours", () => {
     const hourly = hours(24, (i) => ({ temperature: i === 20 ? 30 : i === 2 ? 12 : 9 }));
-    expect(warmestHourToday(hourly, ctx)?.title).toBe("Warmest around 12:00");
+    expect(warmestHourToday({ current: cool, hourly }, ctx)?.title).toBe("Warmest around 12:00");
   });
 
-  it("says now when the current hour is the warmest", () => {
-    const hourly = hours(24, (i) => ({ temperature: 10 - i, apparentTemperature: null }));
-    expect(warmestHourToday(hourly, ctx)).toMatchObject({
+  it("phrases the current hour from current conditions, matching the headline", () => {
+    // The 10:00 forecast says 13°, but it is 12° now; later hours stay cooler.
+    const hourly = hours(24, (i) => ({ temperature: i === 0 ? 13 : 11 - i * 0.1, apparentTemperature: null }));
+    const forecast = { current: current({ temperature: 12, apparentTemperature: 10 }), hourly };
+    expect(warmestHourToday(forecast, ctx)).toEqual({
+      id: "warmest-hour",
       title: "Warmest now, cooler later today",
-      detail: "10°C forecast.",
+      detail: "12°C now, feels like 10°C. It stays cooler for the rest of the day.",
     });
   });
 
+  it("names a later hour when it beats the current temperature", () => {
+    // The 10:00 forecast is the warmest hour, but the current reading is lower than 13:00.
+    const hourly = hours(24, (i) => ({ temperature: i === 0 ? 15 : i === 3 ? 13 : 9 }));
+    const forecast = { current: current({ temperature: 12 }), hourly };
+    expect(warmestHourToday(forecast, ctx)?.title).toBe("Warmest around 13:00");
+  });
+
   it("returns null with fewer than two hours of data", () => {
-    expect(warmestHourToday(nullHours(24), ctx)).toBeNull();
-    expect(warmestHourToday([hour(0)], ctx)).toBeNull();
-    expect(warmestHourToday([], ctx)).toBeNull();
+    expect(warmestHourToday({ current: cool, hourly: nullHours(24) }, ctx)).toBeNull();
+    expect(warmestHourToday({ current: cool, hourly: [hour(0)] }, ctx)).toBeNull();
+    expect(warmestHourToday({ current: cool, hourly: [] }, ctx)).toBeNull();
   });
 });
 
@@ -110,7 +128,7 @@ describe("windIncreasing", () => {
     expect(windIncreasing(forecast, ctx)).toEqual({
       id: "wind-increasing",
       title: "Wind picking up by 16:00",
-      detail: "10 km/h now, 32 km/h forecast, gusts up to 55 km/h.",
+      detail: "From 10 km/h now to about 32 km/h, gusts up to 55 km/h.",
     });
   });
 
@@ -124,7 +142,7 @@ describe("windIncreasing", () => {
       current: current({ windSpeed: null }),
       hourly: hours(24, (i) => ({ windSpeed: i === 0 ? 5 : i === 3 ? 25 : 8, windGusts: null })),
     };
-    expect(windIncreasing(forecast, ctx)?.detail).toBe("5 km/h now, 25 km/h forecast.");
+    expect(windIncreasing(forecast, ctx)?.detail).toBe("From 5 km/h now to about 25 km/h.");
   });
 
   it("returns null without wind data", () => {
@@ -142,7 +160,7 @@ describe("uvElevatedToday", () => {
     expect(uvElevatedToday(forecast, ctx)).toEqual({
       id: "uv-elevated",
       title: "UV high today",
-      detail: "UV index forecast to reach 7 around 13:00. Sun protection is advised from 6 on the WHO scale.",
+      detail: "The UV index is expected to peak at 7 around 13:00. The WHO advises sun protection from 6.",
     });
   });
 
@@ -153,7 +171,7 @@ describe("uvElevatedToday", () => {
 
   it("omits the hour when hourly UV is missing", () => {
     const result = uvElevatedToday({ daily: [day(0, { uvIndexMax: 6 })], hourly: nullHours(24) }, ctx);
-    expect(result?.detail).toBe("UV index forecast to reach 6. Sun protection is advised from 6 on the WHO scale.");
+    expect(result?.detail).toBe("The UV index is expected to peak at 6. The WHO advises sun protection from 6.");
   });
 
   it("returns null below 6, without data or without days", () => {
@@ -172,13 +190,16 @@ describe("airQualityAboveGuideline", () => {
     expect(airQualityAboveGuideline(aq)).toEqual({
       id: "air-quality",
       title: "PM2.5 above the WHO guideline",
-      detail: "PM2.5 is 22 µg/m³ (guideline 15), against WHO 2021 24-hour guidelines. European AQI 45, moderate.",
+      detail: "PM2.5 is 22 µg/m³. The WHO 24-hour guideline is 15. The European AQI is 45 (moderate).",
     });
   });
 
   it("names both particle sizes when both exceed", () => {
     const aq = makeAirQuality({ pollutants: { ...makeAirQuality().pollutants, pm2_5: 30, pm10: 60 } });
-    expect(airQualityAboveGuideline(aq)?.title).toBe("Particle levels above the WHO guideline");
+    expect(airQualityAboveGuideline(aq)).toMatchObject({
+      title: "Particle levels above the WHO guideline",
+      detail: "PM2.5 is 30 µg/m³ and PM10 is 60 µg/m³. The WHO 24-hour guidelines are 15 and 45. The European AQI is 18 (good).",
+    });
   });
 
   it("reports a poor European AQI even with particles under the guideline", () => {
@@ -186,7 +207,7 @@ describe("airQualityAboveGuideline", () => {
     expect(airQualityAboveGuideline(aq)).toEqual({
       id: "air-quality",
       title: "Air quality poor",
-      detail: "European AQI 65, poor.",
+      detail: "The European AQI is 65 (poor).",
     });
   });
 
@@ -219,6 +240,7 @@ describe("deriveInsights", () => {
 
   it("orders time-sensitive insights first", () => {
     const forecast = makeForecast({
+      current: current({ temperature: 9 }),
       hourly: hours(24, (i) => ({ precipitationProbability: i === 2 ? 60 : 0, temperature: i === 3 ? 13 : 9 })),
     });
     expect(deriveInsights(forecast, makeAirQuality(), ctx).map((insight) => insight.id)).toEqual([

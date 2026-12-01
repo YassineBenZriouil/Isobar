@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import {
   Bar,
   BarChart,
@@ -8,6 +9,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type LabelProps,
 } from "recharts";
 import {
   ChartFrame,
@@ -41,18 +43,70 @@ interface Row {
 
 /** Wide enough for "100%"; both charts share it so their x scales line up. */
 const Y_AXIS_WIDTH = 48;
-const MARGIN = { top: 20, right: 8, bottom: 0, left: 0 };
+/** Height of one row of sunrise / sunset labels in the band reserved above the plot. */
+const SUN_LABEL_ROW = 16;
 const PRECIP_MARGIN = { top: 4, right: 8, bottom: 0, left: 0 };
 
 const sunLabelStyle = {
   fill: "var(--ybz-color-text-muted)",
   fontSize: "var(--ybz-type-caption-size)",
   fontVariantNumeric: "tabular-nums",
-  // A card-coloured halo keeps the label legible where it crosses a line.
-  stroke: "var(--ybz-color-surface-card)",
-  strokeWidth: 4,
-  paintOrder: "stroke",
 };
+
+/** The YBZ `md` breakpoint (48rem); media queries cannot read the token. */
+const MD_QUERY = "(min-width: 48rem)";
+
+function subscribeToMd(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const query = window.matchMedia(MD_QUERY);
+  query.addEventListener("change", onChange);
+  return () => {
+    query.removeEventListener("change", onChange);
+  };
+}
+
+/** True from `md` up; true where matchMedia is missing (tests), so labels show by default. */
+function useAtLeastMd(): boolean {
+  return useSyncExternalStore(
+    subscribeToMd,
+    () => typeof window.matchMedia !== "function" || window.matchMedia(MD_QUERY).matches,
+    () => true,
+  );
+}
+
+/**
+ * Top margin of the temperature chart: a band above the plot for the sunrise / sunset labels
+ * (two rows when there is more than one event), so a label never sits on the lines.
+ */
+function chartMargin(eventCount: number) {
+  const rows = eventCount === 0 ? 0 : eventCount === 1 ? 1 : 2;
+  return { top: 8 + rows * SUN_LABEL_ROW, right: 8, bottom: 0, left: 0 };
+}
+
+interface SunLabelOptions {
+  text: string;
+  /** 0 is the upper row. Events alternate rows, so labels in one row are a day apart. */
+  row: 0 | 1;
+  rows: 1 | 2;
+  /** Which side of the line the text runs, so it never leaves the chart. */
+  anchor: "start" | "end";
+}
+
+/** Draws a reference-line label in the band above the plot, never inside it. */
+function sunLabel({ text, row, rows, anchor }: SunLabelOptions) {
+  return function SunLabel({ viewBox }: LabelProps) {
+    if (!viewBox || !("x" in viewBox) || typeof viewBox.x !== "number" || typeof viewBox.y !== "number") {
+      return <g />;
+    }
+    // Baseline of each row: the lower row sits just above the plot, the upper one above that.
+    const baseline = viewBox.y - 4 - (rows - 1 - row) * SUN_LABEL_ROW;
+    return (
+      <text x={viewBox.x + (anchor === "start" ? 2 : -2)} y={baseline} textAnchor={anchor} style={sunLabelStyle}>
+        {text}
+      </text>
+    );
+  };
+}
 
 /** A tick every 3 hours for 12 h, 6 for 24 h, 12 for 48 h. */
 function tickTimes(points: readonly HourlyPoint[]): number[] {
@@ -88,7 +142,8 @@ function LegendSwatch({ index, label }: { index: 0 | 1 | 2; label: string }) {
 /**
  * Temperature (solid, strongest ink) and feels-like (dashed, secondary grey) on one chart,
  * the chance of precipitation as thin bars on a small chart beneath it with the same
- * x scale. Sunrise and sunset are marked with labelled reference lines.
+ * x scale. Sunrise and sunset are marked with dashed reference lines, labelled in a band above
+ * the plot (text hidden on phones for the 48-hour range; the hour list still lists them).
  */
 export function HourlyChart({ points, sunEvents, timezone, preferences }: HourlyChartProps) {
   const unit = preferences.temperatureUnit;
@@ -102,8 +157,18 @@ export function HourlyChart({ points, sunEvents, timezone, preferences }: Hourly
   const last = points[points.length - 1]?.time ?? first;
   const ticks = tickTimes(points);
   const formatTick = (value: unknown) => (typeof value === "number" ? formatHour(value, timezone, preferences) : "");
+  // The first point is the hour under way and carries current conditions, so it reads "Now".
   const formatLabel = (value: string | number) =>
-    typeof value === "number" ? formatTime(value, timezone, preferences) : value;
+    typeof value === "number"
+      ? value === first && points.length > 0
+        ? "Now"
+        : formatTime(value, timezone, preferences)
+      : value;
+  // Below `md` the 48-hour range is too dense for text: keep the dashed lines, drop the labels
+  // and their band (the hour list below still lists sunrise and sunset).
+  const atLeastMd = useAtLeastMd();
+  const showSunLabels = atLeastMd || points.length <= 24;
+  const labelRows = sunEvents.length > 1 ? 2 : 1;
   const xAxis = {
     ...xAxisProps,
     dataKey: "time",
@@ -121,7 +186,7 @@ export function HourlyChart({ points, sunEvents, timezone, preferences }: Hourly
         <LegendSwatch index={2} label="Chance of precipitation" />
       </p>
       <ChartFrame summary={hourlySummary(points, timezone, preferences)} height={192}>
-        <LineChart data={rows} margin={MARGIN}>
+        <LineChart data={rows} margin={chartMargin(showSunLabels ? sunEvents.length : 0)}>
           <CartesianGrid {...gridProps} />
           <XAxis {...xAxis} />
           <YAxis
@@ -137,14 +202,18 @@ export function HourlyChart({ points, sunEvents, timezone, preferences }: Hourly
               x={event.time}
               strokeDasharray="2 3"
               style={{ stroke: "var(--ybz-color-border-input)" }}
-              label={{
-                value: `${event.kind === "sunrise" ? "Sunrise" : "Sunset"} ${formatTime(event.time, timezone, preferences)}`,
-                // Label on the side with room, so it never runs off the chart's edge.
-                position: event.time - first > (last - first) / 2 ? "insideTopRight" : "insideTopLeft",
-                // Alternate rows so neighbouring labels never collide on narrow charts.
-                dy: index % 2 === 0 ? 0 : 16,
-                style: sunLabelStyle,
-              }}
+              label={
+                showSunLabels
+                  ? {
+                      content: sunLabel({
+                        text: `${event.kind === "sunrise" ? "Sunrise" : "Sunset"} ${formatTime(event.time, timezone, preferences)}`,
+                        row: labelRows === 2 && index % 2 === 0 ? 0 : 1,
+                        rows: labelRows,
+                        anchor: event.time - first > (last - first) / 2 ? "end" : "start",
+                      }),
+                    }
+                  : undefined
+              }
             />
           ))}
           <Tooltip

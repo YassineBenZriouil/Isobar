@@ -2,7 +2,7 @@
  * Pure helpers shared by the Today page, the forecasts and the insights. No React here,
  * so everything is unit-testable with plain data.
  */
-import type { DailyPoint, HourlyPoint } from "@/services/weather/models";
+import type { CurrentConditions, DailyPoint, HourlyPoint } from "@/services/weather/models";
 
 /* ---- UV index (WHO Global Solar UV Index) ----------------------------------------- */
 
@@ -94,6 +94,36 @@ export function hourIndexFor(hourly: readonly HourlyPoint[], time: number): numb
     if (point.time <= time) found = index;
   });
   return found;
+}
+
+/* ---- Current conditions in the hourly series ---------------------------------------- */
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * The hourly series with the hour under way (the one containing `current.time`) carrying the
+ * current observation's temperature, feels-like, wind and condition, so "Now" in the hour list,
+ * the chart and the insights agrees with the headline. The chance and amount of precipitation
+ * stay the hour's: current conditions have no chance. A missing current value keeps the hour's.
+ */
+export function withCurrentHour(
+  hourly: readonly HourlyPoint[],
+  current: CurrentConditions | null | undefined,
+): HourlyPoint[] {
+  if (!current) return [...hourly];
+  return hourly.map((point) =>
+    current.time >= point.time && current.time < point.time + HOUR_MS
+      ? {
+          ...point,
+          temperature: current.temperature ?? point.temperature,
+          apparentTemperature: current.apparentTemperature ?? point.apparentTemperature,
+          windSpeed: current.windSpeed ?? point.windSpeed,
+          windGusts: current.windGusts ?? point.windGusts,
+          windDirection: current.windDirection ?? point.windDirection,
+          condition: current.condition,
+        }
+      : point,
+  );
 }
 
 /* ---- Daily range bar -------------------------------------------------------------------- */

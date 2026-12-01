@@ -2,10 +2,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Preferences } from "@/stores/preferences";
 import { DailyForecast } from "./DailyForecast";
-import { localDateKey, periodExtent, rangeBar, sunEventsBetween, uvCategory } from "./forecastMath";
+import { localDateKey, periodExtent, rangeBar, sunEventsBetween, uvCategory, withCurrentHour } from "./forecastMath";
 import { HourlyForecast } from "./HourlyForecast";
 import { hourlySummary } from "./summary";
-import { BASE_TIME, day, emptyHour, HOUR, hours, TIMEZONE } from "./testing/makeForecast";
+import { BASE_TIME, condition, current, day, emptyHour, HOUR, hours, TIMEZONE } from "./testing/makeForecast";
 
 const preferences: Preferences = {
   temperatureUnit: "celsius",
@@ -56,6 +56,29 @@ describe("forecastMath", () => {
   });
 });
 
+describe("withCurrentHour", () => {
+  it("puts current conditions into the hour under way and keeps its precipitation", () => {
+    const hourly = hours(3, () => ({ temperature: 11, precipitationProbability: 40, precipitation: 0.3 }));
+    const now = current({ temperature: 12, apparentTemperature: null, windSpeed: 30, condition: condition({ description: "Rain" }) });
+    const [first, second] = withCurrentHour(hourly, now);
+    expect(first).toMatchObject({
+      temperature: 12,
+      apparentTemperature: hourly[0]?.apparentTemperature,
+      windSpeed: 30,
+      precipitationProbability: 40,
+      precipitation: 0.3,
+    });
+    expect(first?.condition.description).toBe("Rain");
+    expect(second).toEqual(hourly[1]);
+  });
+
+  it("leaves the series alone when current conditions fall outside it", () => {
+    const hourly = hours(3);
+    expect(withCurrentHour(hourly, current({ time: BASE_TIME - HOUR }))).toEqual(hourly);
+    expect(withCurrentHour(hourly, null)).toEqual(hourly);
+  });
+});
+
 describe("hourlySummary", () => {
   it("states the range with times and the wettest hour", () => {
     const points = hours(12, (i) => ({ temperature: 5 + i, precipitationProbability: i === 3 ? 60 : 5 }));
@@ -84,6 +107,24 @@ describe("HourlyForecast", () => {
     expect(screen.getByRole("region", { name: "Hour by hour, next 12 hours" })).toBeInTheDocument();
   });
 
+  it("shows current conditions in the Now cell", () => {
+    render(
+      <HourlyForecast
+        hourly={hours(24, () => ({ temperature: 11, precipitationProbability: 40 }))}
+        daily={[]}
+        current={current({ temperature: 12.2, windSpeed: 30 })}
+        timezone={TIMEZONE}
+        preferences={preferences}
+      />,
+    );
+    const list = screen.getByRole("region", { name: /Hour by hour/ });
+    const nowCell = within(list).getByText("Now").closest("li");
+    if (!nowCell) throw new Error("expected a Now cell");
+    expect(nowCell).toHaveTextContent("12°");
+    expect(nowCell).toHaveTextContent("30 km/h");
+    expect(nowCell).toHaveTextContent("40%");
+  });
+
   it("reads missing values as not available", () => {
     const points = Array.from({ length: 12 }, (_, i) => emptyHour(BASE_TIME + i * HOUR));
     render(<HourlyForecast hourly={points} daily={[]} timezone={TIMEZONE} preferences={preferences} />);
@@ -106,7 +147,8 @@ describe("DailyForecast", () => {
     );
     const rows = screen.getAllByRole("button", { expanded: false });
     expect(rows).toHaveLength(7);
-    expect(rows[0]).toHaveAccessibleName(/^Today/);
+    // The short visible "Today" is hidden from assistive tech; the full label is read once.
+    expect(rows[0]).toHaveAccessibleName(/^Today, Tuesday[^,]*, [^,]*1[^,]*, Overcast, chance of precipitation 30%, low 4°, high 11°$/);
 
     const [first, second] = rows;
     if (!first || !second) throw new Error("expected rows");

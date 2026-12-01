@@ -3,21 +3,43 @@ import { Card, ErrorState, LoadingNotice, Skeleton, SourceNote, StaleNotice } fr
 import { AirQualitySummaryCard } from "@/features/air-quality";
 import { DailyForecast, HourlyForecast } from "@/features/forecasts";
 import { InsightsCard } from "@/features/insights";
-import { formatTime } from "@/lib/format";
+import { Fragment } from "react";
+import { formatCoordinates, formatTime } from "@/lib/format";
+import { describeQueryError, staleReason } from "@/lib/queryCopy";
+import { useOnline } from "@/lib/useOnline";
 import { useAirQuality, useForecast } from "@/services/weather/hooks";
-import { WeatherServiceError, type AirQualityBundle, type ForecastBundle, type GeoLocation } from "@/services/weather/models";
+import type { AirQualityBundle, ForecastBundle, GeoLocation } from "@/services/weather/models";
 import { useLocations, usePreferences, type Preferences } from "@/stores";
 import { ConditionDetailsCard } from "./ConditionDetailsCard";
 import { CurrentConditionsCard } from "./CurrentConditionsCard";
-import { forecastErrorCopy } from "./errorCopy";
 import { useNow } from "./useNow";
-import { useOnline } from "./useOnline";
 
-function placeMeta(location: GeoLocation): string | null {
+/** "Region, Country"; coordinates for a place without either (device location). */
+function placeMeta(location: GeoLocation): string {
   const parts = [location.admin1, location.country].filter(
     (part, index, all): part is string => part !== null && part !== "" && all.indexOf(part) === index,
   );
-  return parts.length === 0 ? null : parts.join(", ");
+  return parts.length === 0 ? formatCoordinates(location.latitude, location.longitude) : parts.join(", ");
+}
+
+/**
+ * The canonical page meta line: "<place> · <time> local time · Updated <time>". Each segment
+ * stays on one line, so a narrow screen wraps between segments, never inside one.
+ */
+function MetaLine({ segments }: { segments: readonly string[] }) {
+  return (
+    <>
+      {segments.map((segment, index) => (
+        <Fragment key={segment}>
+          {index > 0 && " "}
+          <span className="whitespace-nowrap">
+            {segment}
+            {index < segments.length - 1 && <span aria-hidden="true"> ·</span>}
+          </span>
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 /** Route `/`: the active place's current conditions, insights and forecasts. */
@@ -32,7 +54,7 @@ export function TodayPage() {
   const forecast = forecastQuery.data;
   const timezone = forecast?.timezone ?? active.timezone ?? "UTC";
 
-  const metaParts = [
+  const metaSegments = [
     placeMeta(active),
     `${formatTime(now, timezone, preferences)} local time`,
     forecast ? `Updated ${formatTime(forecast.provenance.fetchedAt, timezone, preferences)}` : null,
@@ -40,12 +62,11 @@ export function TodayPage() {
 
   let body;
   if (forecast) {
-    const staleReason = !online ? "offline" : forecastQuery.isError ? "refresh-failed" : null;
     body = (
       <TodayContent
         forecast={forecast}
         airQuality={airQualityQuery.data}
-        staleReason={staleReason}
+        staleReason={staleReason({ online, isError: forecastQuery.isError, hasData: true })}
         updatingDays={forecastQuery.isPlaceholderData && forecastQuery.isFetching}
         onDaysChange={(days) => {
           setPreference("forecastDays", days);
@@ -55,8 +76,7 @@ export function TodayPage() {
       />
     );
   } else if (forecastQuery.isError) {
-    const kind = forecastQuery.error instanceof WeatherServiceError ? forecastQuery.error.kind : null;
-    const copy = forecastErrorCopy(kind, online);
+    const copy = describeQueryError(forecastQuery.error, "the forecast", online);
     body = (
       <Card>
         <ErrorState
@@ -74,7 +94,7 @@ export function TodayPage() {
   }
 
   return (
-    <Page width="dashboard" title={active.name} meta={metaParts.join(" · ")}>
+    <Page width="dashboard" title={active.name} meta={<MetaLine segments={metaSegments} />}>
       {body}
     </Page>
   );
@@ -144,13 +164,16 @@ function TodayContent({
                 className="lg:col-span-12"
                 hourly={forecast.hourly}
                 daily={forecast.daily}
+                current={forecast.current}
                 timezone={forecast.timezone}
                 preferences={preferences}
               />
             )}
             {hasDaily && (
               <DailyForecast
-                className="lg:col-span-7"
+                // Natural height: the card ends with its last day instead of stretching to the
+                // Details column beside it.
+                className="lg:col-span-7 lg:self-start"
                 daily={forecast.daily}
                 timezone={forecast.timezone}
                 preferences={preferences}
@@ -162,7 +185,7 @@ function TodayContent({
           </>
         )}
 
-        <div className="flex min-w-0 flex-col gap-stack-lg lg:col-span-5">
+        <div className="flex min-w-0 flex-col gap-stack-lg lg:col-span-5 lg:self-start">
           <ConditionDetailsCard
             current={forecast.current}
             today={today}

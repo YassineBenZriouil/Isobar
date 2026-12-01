@@ -1,13 +1,14 @@
 /**
  * Rule-based insights. Each rule is a pure function of normalised provider data that returns
  * one `Insight` or `null`. Rules never invent data: a rule with nothing to go on returns null.
- * Copy is concrete (times, numbers, units) and hedged ("likely", "forecast"), never certain.
+ * Copy is concrete (times, numbers, units), short, plain British English, and hedged
+ * ("likely", "expected", "about"), never certain.
  */
 import { formatPercent, formatPrecipitation, formatTemperature, formatTime, formatWind } from "@/lib/format";
 import { aqiCategory } from "@/services/weather/hooks";
 import type { AirQualityBundle, ForecastBundle, HourlyPoint } from "@/services/weather/models";
 import type { Preferences } from "@/stores/preferences";
-import { finite, localDateKey, uvCategory, UV_ELEVATED_THRESHOLD } from "@/features/forecasts/forecastMath";
+import { finite, localDateKey, uvCategory, UV_ELEVATED_THRESHOLD, withCurrentHour } from "@/features/forecasts";
 
 export interface Insight {
   id: string;
@@ -55,20 +56,33 @@ export function rainSoon(
   const time = formatTime(first.time, ctx.timezone, ctx.preferences);
   const title = isCurrentHour ? "Rain likely this hour" : `Rain likely from ${time}`;
 
-  const parts: string[] = [];
-  if (first.precipitationProbability !== null) parts.push(`${formatPercent(first.precipitationProbability)} chance`);
-  if (first.precipitation !== null) {
-    parts.push(`${formatPrecipitation(first.precipitation, ctx.preferences)} forecast for that hour`);
-  }
-  return { id: "rain-soon", title, detail: `${parts.join(", ")}.` };
+  const chance =
+    first.precipitationProbability === null ? null : `${formatPercent(first.precipitationProbability)} chance`;
+  // A measured 0 is real, but "about 0 mm expected" says nothing; leave the amount out then.
+  const amount =
+    first.precipitation !== null && first.precipitation > 0
+      ? `about ${formatPrecipitation(first.precipitation, ctx.preferences)} expected`
+      : null;
+  let detail: string;
+  if (chance !== null && amount !== null) detail = `${chance}, ${amount}.`;
+  else if (chance !== null) detail = `${chance}.`;
+  else if (amount !== null) detail = `${amount.charAt(0).toUpperCase()}${amount.slice(1)}.`;
+  else return null;
+  return { id: "rain-soon", title, detail };
 }
 
 /* ---- Warmest hour ---------------------------------------------------------------------- */
 
-/** The warmest remaining hour of today at the location. Needs at least two hours left with data. */
-export function warmestHourToday(hourly: readonly HourlyPoint[], ctx: InsightContext): Insight | null {
+/**
+ * The warmest remaining hour of today at the location. Needs at least two hours left with data.
+ * The hour under way uses the current temperature, so "warmest now" always matches the headline.
+ */
+export function warmestHourToday(
+  forecast: Pick<ForecastBundle, "current" | "hourly">,
+  ctx: InsightContext,
+): Insight | null {
   const today = localDateKey(ctx.now, ctx.timezone);
-  const remaining = hourly.filter(
+  const remaining = withCurrentHour(forecast.hourly, forecast.current).filter(
     (point) =>
       point.time + HOUR > ctx.now && point.temperature !== null && localDateKey(point.time, ctx.timezone) === today,
   );
@@ -86,13 +100,17 @@ export function warmestHourToday(hourly: readonly HourlyPoint[], ctx: InsightCon
     warmest.apparentTemperature === null
       ? ""
       : `, feels like ${formatTemperature(warmest.apparentTemperature, ctx.preferences)}`;
-  const isCurrentHour = warmest.time <= ctx.now;
+  if (warmest.time <= ctx.now) {
+    return {
+      id: "warmest-hour",
+      title: "Warmest now, cooler later today",
+      detail: `${temperature} now${feelsLike}. It stays cooler for the rest of the day.`,
+    };
+  }
   return {
     id: "warmest-hour",
-    title: isCurrentHour
-      ? "Warmest now, cooler later today"
-      : `Warmest around ${formatTime(warmest.time, ctx.timezone, ctx.preferences)}`,
-    detail: `${temperature} forecast${feelsLike}.`,
+    title: `Warmest around ${formatTime(warmest.time, ctx.timezone, ctx.preferences)}`,
+    detail: `Expected to reach ${temperature}${feelsLike}.`,
   };
 }
 
@@ -125,7 +143,7 @@ export function windIncreasing(
   return {
     id: "wind-increasing",
     title: `Wind picking up by ${formatTime(peak.time, ctx.timezone, ctx.preferences)}`,
-    detail: `${formatWind(nowSpeed, ctx.preferences)} now, ${formatWind(peak.windSpeed, ctx.preferences)} forecast${gustText}.`,
+    detail: `From ${formatWind(nowSpeed, ctx.preferences)} now to about ${formatWind(peak.windSpeed, ctx.preferences)}${gustText}.`,
   };
 }
 
@@ -156,7 +174,7 @@ export function uvElevatedToday(
   return {
     id: "uv-elevated",
     title: `UV ${category.toLowerCase()} today`,
-    detail: `UV index forecast to reach ${Math.round(uvMax)}${when}. Sun protection is advised from 6 on the WHO scale.`,
+    detail: `The UV index is expected to peak at ${Math.round(uvMax)}${when}. The WHO advises sun protection from 6.`,
   };
 }
 
@@ -172,9 +190,13 @@ export function airQualityAboveGuideline(airQuality: AirQualityBundle | null | u
   if (!airQuality) return null;
   const pm25 = airQuality.pollutants.pm2_5;
   const pm10 = airQuality.pollutants.pm10;
-  const exceeded: string[] = [];
-  if (pm25 !== null && pm25 > WHO_PM25_24H) exceeded.push(`PM2.5 is ${Math.round(pm25)} µg/m³ (guideline ${WHO_PM25_24H})`);
-  if (pm10 !== null && pm10 > WHO_PM10_24H) exceeded.push(`PM10 is ${Math.round(pm10)} µg/m³ (guideline ${WHO_PM10_24H})`);
+  const exceeded: { reading: string; guideline: number }[] = [];
+  if (pm25 !== null && pm25 > WHO_PM25_24H) {
+    exceeded.push({ reading: `PM2.5 is ${Math.round(pm25)} µg/m³`, guideline: WHO_PM25_24H });
+  }
+  if (pm10 !== null && pm10 > WHO_PM10_24H) {
+    exceeded.push({ reading: `PM10 is ${Math.round(pm10)} µg/m³`, guideline: WHO_PM10_24H });
+  }
 
   const european = aqiCategory("european", airQuality.european.value);
   const poor = european !== null && european.level >= EAQI_POOR_LEVEL;
@@ -182,7 +204,7 @@ export function airQualityAboveGuideline(airQuality: AirQualityBundle | null | u
 
   const index =
     european !== null && airQuality.european.value !== null
-      ? `European AQI ${Math.round(airQuality.european.value)}, ${european.label.toLowerCase()}.`
+      ? `The European AQI is ${Math.round(airQuality.european.value)} (${european.label.toLowerCase()}).`
       : "";
   if (exceeded.length === 0) {
     return { id: "air-quality", title: `Air quality ${european?.label.toLowerCase() ?? "poor"}`, detail: index };
@@ -191,7 +213,14 @@ export function airQualityAboveGuideline(airQuality: AirQualityBundle | null | u
   return {
     id: "air-quality",
     title: `${subject} above the WHO guideline`,
-    detail: [`${exceeded.join("; ")}, against WHO 2021 24-hour guidelines.`, index].filter(Boolean).join(" "),
+    detail: [
+      `${exceeded.map((item) => item.reading).join(" and ")}. ${
+        exceeded.length > 1 ? "The WHO 24-hour guidelines are" : "The WHO 24-hour guideline is"
+      } ${exceeded.map((item) => item.guideline).join(" and ")}.`,
+      index,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
@@ -211,7 +240,7 @@ export function deriveInsights(
     windIncreasing(forecast, ctx),
     uvElevatedToday(forecast, ctx),
     airQualityAboveGuideline(airQuality),
-    warmestHourToday(forecast.hourly, ctx),
+    warmestHourToday(forecast, ctx),
   ];
   return results.filter((insight): insight is Insight => insight !== null);
 }

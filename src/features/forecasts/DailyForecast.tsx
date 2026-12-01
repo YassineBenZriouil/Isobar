@@ -4,6 +4,7 @@ import { Card, DisplayValue, SegmentedControl, type SegmentedOption } from "@/co
 import { ConditionIcon, WindDirection } from "@/components/weather";
 import { cn } from "@/lib/cn";
 import {
+  accessibleText,
   formatDay,
   formatDuration,
   formatNumber,
@@ -106,6 +107,16 @@ function DayRow({ day, isToday, extent, currentTemperature, open, onToggle, time
   const fullDate = formatDay(day.time, timezone, { weekday: "long", withDate: true });
   const low = formatTemperature(day.temperatureMin, preferences, { withUnit: false });
   const high = formatTemperature(day.temperatureMax, preferences, { withUnit: false });
+  const precipitationChance = formatPercent(day.precipitationProbabilityMax);
+  // One explicit name, read once and with pauses: "Today, Tuesday, Dec 1, Overcast, …".
+  // The visible short label ("Today", "Wed") stays out of it.
+  const rowName = [
+    isToday ? `Today, ${fullDate}` : fullDate,
+    day.condition.description,
+    `chance of precipitation ${accessibleText(precipitationChance)}`,
+    `low ${accessibleText(low)}`,
+    `high ${accessibleText(high)}`,
+  ].join(", ");
   const bar = rangeBar(day.temperatureMin, day.temperatureMax, extent.min, extent.max);
   const nowMark =
     currentTemperature !== null && extent.min !== null && extent.max !== null && extent.max > extent.min
@@ -118,6 +129,7 @@ function DayRow({ day, isToday, extent, currentTemperature, open, onToggle, time
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={rowName}
         onClick={onToggle}
         className={cn(
           "flex w-full min-h-touch-target items-center gap-2 md:gap-3 rounded-tab px-1 py-stack-sm text-left tabular-nums",
@@ -127,18 +139,14 @@ function DayRow({ day, isToday, extent, currentTemperature, open, onToggle, time
       >
         <span className="w-12 shrink-0 text-body text-text-primary">
           <span aria-hidden="true">{weekday}</span>
-          <span className="sr-only">{isToday ? `Today, ${fullDate}` : fullDate}</span>
         </span>
         <span className="shrink-0 text-text-secondary">
           <ConditionIcon family={day.condition.family} isDay size="lg" />
-          <span className="sr-only">{day.condition.description}</span>
         </span>
         <span className="w-10 shrink-0 text-caption text-text-muted">
-          <span className="sr-only">Chance of precipitation </span>
-          <DisplayValue value={formatPercent(day.precipitationProbabilityMax)} />
+          <DisplayValue value={precipitationChance} />
         </span>
         <span className="w-8 shrink-0 text-right text-value text-text-muted">
-          <span className="sr-only">Low </span>
           <DisplayValue value={low} />
         </span>
         <span aria-hidden="true" className="relative h-1.5 min-w-8 flex-1 rounded-pill border border-border-subtle bg-surface-chrome">
@@ -156,7 +164,6 @@ function DayRow({ day, isToday, extent, currentTemperature, open, onToggle, time
           )}
         </span>
         <span className="w-8 shrink-0 text-right text-value text-text-primary">
-          <span className="sr-only">High </span>
           <DisplayValue value={high} />
         </span>
         <ChevronDown
