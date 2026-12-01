@@ -2,7 +2,6 @@ import type {
   CartesianGridProps,
   LineProps,
   TooltipContentProps,
-  TooltipProps,
   XAxisProps,
   YAxisProps,
 } from "recharts";
@@ -64,15 +63,16 @@ export function seriesLineProps(
 export function chartTooltipProps(
   formatters: ChartTooltipFormatters = {},
   kind: "line" | "bar" = "line",
-): Partial<TooltipProps<number | string, string>> {
+) {
   return {
     isAnimationActive: false,
     cursor:
       kind === "line"
         ? { style: { stroke: "var(--ybz-color-border-input)", strokeWidth: 1 } }
         : { style: { fill: "var(--ybz-color-state-hover)" } },
-    content: (props: TooltipContentProps<number | string, string>) => (
-      <ChartTooltipContent {...props} {...formatters} />
+    // Recharts' default value/name types, so the result spreads onto <Tooltip> directly.
+    content: (props: TooltipContentProps) => (
+      <ChartTooltipContent active={props.active} label={props.label} payload={props.payload} {...formatters} />
     ),
   };
 }

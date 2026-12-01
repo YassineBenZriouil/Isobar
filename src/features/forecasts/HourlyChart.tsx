@@ -8,12 +8,10 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-  type TooltipContentProps,
 } from "recharts";
 import {
   ChartFrame,
-  ChartTooltipContent,
-  type ChartTooltipFormatters,
+  chartTooltipProps,
   gridProps,
   SERIES_STYLES,
   seriesLineProps,
@@ -55,23 +53,6 @@ const sunLabelStyle = {
   strokeWidth: 4,
   paintOrder: "stroke",
 };
-
-/**
- * Tooltip props for Recharts' default value types. The foundation's `chartTooltipProps` is typed
- * for `TooltipProps<number | string, string>`, which `<Tooltip>` does not accept under Recharts 3.
- */
-function tooltipProps(formatters: ChartTooltipFormatters, kind: "line" | "bar") {
-  return {
-    isAnimationActive: false,
-    cursor:
-      kind === "line"
-        ? { style: { stroke: "var(--ybz-color-border-input)", strokeWidth: 1 } }
-        : { style: { fill: "var(--ybz-color-state-hover)" } },
-    content: (props: TooltipContentProps) => (
-      <ChartTooltipContent active={props.active} label={props.label} payload={props.payload} {...formatters} />
-    ),
-  };
-}
 
 /** A tick every 3 hours for 12 h, 6 for 24 h, 12 for 48 h. */
 function tickTimes(points: readonly HourlyPoint[]): number[] {
@@ -167,7 +148,7 @@ export function HourlyChart({ points, sunEvents, timezone, preferences }: Hourly
             />
           ))}
           <Tooltip
-            {...tooltipProps(
+            {...chartTooltipProps(
               {
                 formatLabel,
                 formatValue: (value) =>
@@ -195,7 +176,7 @@ export function HourlyChart({ points, sunEvents, timezone, preferences }: Hourly
             tickFormatter={(value: number) => `${value}%`}
           />
           <Tooltip
-            {...tooltipProps(
+            {...chartTooltipProps(
               {
                 formatLabel,
                 formatValue: (value) => (typeof value === "number" ? `${Math.round(value)}%` : value),
