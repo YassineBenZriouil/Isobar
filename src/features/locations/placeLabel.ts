@@ -1,16 +1,23 @@
+import { formatCoordinates } from "@/lib/format";
 import type { GeoLocation } from "@/services/weather/models";
 import type { SavedLocation } from "@/stores";
 
-/** "England, United Kingdom": region and country, skipping missing or repeated parts. */
-export function placeDetail(location: Pick<GeoLocation, "admin1" | "country" | "name">): string {
+type PlaceLabelFields = Pick<GeoLocation, "admin1" | "country" | "name" | "latitude" | "longitude">;
+
+/**
+ * "England, United Kingdom": region and country, skipping missing or repeated parts. A place with
+ * neither (device location, a point picked on the map) gets its coordinates: "51.51° N, 0.13° W".
+ */
+export function placeDetail(location: PlaceLabelFields): string {
   const parts = [location.admin1, location.country].filter(
     (part): part is string => part !== null && part !== "" && part !== location.name,
   );
+  if (parts.length === 0) return formatCoordinates(location.latitude, location.longitude);
   return [...new Set(parts)].join(", ");
 }
 
 /** "London, England, United Kingdom", for accessible names. */
-export function placeFullName(location: Pick<GeoLocation, "admin1" | "country" | "name">): string {
+export function placeFullName(location: PlaceLabelFields): string {
   const detail = placeDetail(location);
   return detail === "" ? location.name : `${location.name}, ${detail}`;
 }

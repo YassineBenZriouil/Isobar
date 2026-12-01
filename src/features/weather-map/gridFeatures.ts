@@ -1,4 +1,11 @@
-import { formatCompassName, formatPercent, formatPrecipitation, formatTemperature, formatWind } from "@/lib/format";
+import {
+  formatCompassName,
+  formatCoordinates,
+  formatPercent,
+  formatPrecipitation,
+  formatTemperature,
+  formatWind,
+} from "@/lib/format";
 import type { GridSample, MapBounds } from "@/services/weather/models";
 import type { Preferences } from "@/stores";
 
@@ -83,14 +90,6 @@ export interface ValueRow {
   value: string;
 }
 
-function coordinate(value: number, positive: string, negative: string): string {
-  return `${Math.abs(value).toFixed(2)}° ${value >= 0 ? positive : negative}`;
-}
-
-/** "51.50° N, 0.12° W" */
-export function formatCoordinates(latitude: number, longitude: number): string {
-  return `${coordinate(latitude, "N", "S")}, ${coordinate(longitude, "E", "W")}`;
-}
 
 /** The text alternative for the map: one row per sample, north to south, west to east. */
 export function valuesInView(samples: readonly GridSample[], layer: GridLayerId, prefs: UnitPrefs): ValueRow[] {

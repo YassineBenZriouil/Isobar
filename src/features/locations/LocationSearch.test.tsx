@@ -1,8 +1,9 @@
 import { act, screen, waitFor } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { WeatherServiceError } from "@/services/weather/models";
 import { locationsStore } from "@/stores/locations";
-import { LocationSearch } from "./LocationSearch";
+import { LocationSearch, OFFLINE_SEARCH_MESSAGE } from "./LocationSearch";
 import { place, renderWithProviders } from "./testUtils";
 
 const searchPlaces = vi.fn();
@@ -109,6 +110,25 @@ describe("LocationSearch", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't search places.");
   });
 
+  it("says it is offline instead of showing an empty popup", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onlineManager.setOnline(false);
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<LocationSearch />);
+      const input = screen.getByRole("combobox");
+      await user.type(input, "london");
+      // Shown in the popup and announced through the live region.
+      expect(await screen.findAllByText(OFFLINE_SEARCH_MESSAGE)).toHaveLength(2);
+      expect(input).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      expect(searchPlaces).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+      onLine.mockRestore();
+    }
+  });
+
   it("lists recents, then favourites, when empty and focused", async () => {
     const rome = place("geonames:3", "Rome");
     const oslo = place("geonames:4", "Oslo");
@@ -125,7 +145,10 @@ describe("LocationSearch", () => {
     const groups = screen.getAllByRole("group");
     expect(groups.map((group) => group.getAttribute("aria-labelledby") !== null)).toEqual([true, true]);
     const options = screen.getAllByRole("option");
-    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["Rome", "Oslo"]);
+    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual([
+      "Rome, 48.85° N, 2.35° E",
+      "Oslo, 48.85° N, 2.35° E",
+    ]);
     // Nothing is active until the user moves.
     expect(screen.getByRole("combobox")).not.toHaveAttribute("aria-activedescendant");
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");

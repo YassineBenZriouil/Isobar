@@ -23,7 +23,7 @@ import {
   Select,
   SourceNote,
 } from "@/components/ui";
-import { formatTime } from "@/lib/format";
+import { formatCoordinates, formatTime } from "@/lib/format";
 import { useMapGrid, useRadarFrames } from "@/services/weather/hooks";
 import type { GeoLocation, MapBounds, RadarFrame } from "@/services/weather/models";
 import { useLocations, usePreferences, useTheme } from "@/stores";
@@ -32,7 +32,6 @@ import {
   LABEL_PROPERTY,
   MAP_LAYERS,
   arrowImage,
-  formatCoordinates,
   gridToGeoJSON,
   isGridLayer,
   toMapBounds,
@@ -303,6 +302,8 @@ export function WeatherMapPage() {
     if (activeMarkerRef.current === null) {
       const element = document.createElement("div");
       element.className = "wx-marker";
+      // Not interactive: an image with a name (aria-label on a role-less div is prohibited).
+      element.setAttribute("role", "img");
       activeMarkerRef.current = new Marker({ element }).setLngLat(center).addTo(map);
     }
     const marker = activeMarkerRef.current;
@@ -726,7 +727,11 @@ function RadarControls({
       {tileError && (
         <p className="text-caption text-error-text">
           Some radar images couldn't load. They may appear on the next refresh.{" "}
-          <button type="button" className="underline underline-offset-2" onClick={onRetry}>
+          <button
+            type="button"
+            className="inline-flex items-center min-h-touch-target md:min-h-0 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            onClick={onRetry}
+          >
             Try again
           </button>
         </p>

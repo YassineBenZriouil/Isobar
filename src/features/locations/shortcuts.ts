@@ -56,3 +56,11 @@ export function registerSearchShortcut(handler: () => void): () => void {
     }
   };
 }
+
+/** Focuses the search field that owns the shortcut (the header search). Returns false if none is mounted. */
+export function focusSearch(): boolean {
+  const handler = handlers[handlers.length - 1];
+  if (!handler) return false;
+  handler();
+  return true;
+}

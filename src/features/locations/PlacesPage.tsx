@@ -1,4 +1,4 @@
-import { ArrowRight, Plus, Star, X } from "lucide-react";
+import { ArrowRight, Plus, Search, Star, X } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { Page } from "@/components/layout/Page";
@@ -8,10 +8,10 @@ import type { GeoLocation } from "@/services/weather/models";
 import { useLocations, type SavedLocation } from "@/stores";
 import { locationsStore } from "@/stores/locations";
 import { ComparePlaces } from "./ComparePlaces";
-import { LocationSearch } from "./LocationSearch";
 import { UndoNotice } from "./UndoNotice";
 import { UseMyLocationButton } from "./UseMyLocationButton";
 import { placeDetail, placeFullName, sortSaved, uniquePlaces } from "./placeLabel";
+import { focusSearch, isApplePlatform } from "./shortcuts";
 import { useUndo } from "./useUndo";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true, focusable: "false" } as const;
@@ -64,16 +64,14 @@ export function PlacesPage() {
 
   const activeSaved = locations.isSaved(active.id);
   const activeDetail = placeDetail(active);
+  const apple = isApplePlatform();
+  const shortcutHint = apple ? "⌘K" : "Ctrl K";
 
   return (
     <Page title="Places" width="dashboard" meta={`${saved.length} saved · ${recents.length} recent`}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <Card label="Current place" className="md:col-span-2">
-          <div className="flex items-center gap-3">
-            <LocationSearch shortcut={false} label="Find a place" className="md:max-w-panel" />
-            <UseMyLocationButton align="start" />
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-title text-text-primary truncate">{active.name}</p>
               {activeDetail !== "" && <p className="text-caption text-text-muted truncate">{activeDetail}</p>}
@@ -101,13 +99,34 @@ export function PlacesPage() {
               </GhostButton>
             </div>
           </div>
+          {/* The search field lives in the top bar on every page; this points to it rather than repeating it. */}
+          <div className="mt-4 pt-4 border-t border-border-subtle flex flex-wrap items-center gap-3">
+            <GhostButton
+              icon={<Search {...ICON} />}
+              aria-keyshortcuts={apple ? "Meta+K /" : "Control+K /"}
+              onClick={() => {
+                focusSearch();
+              }}
+            >
+              Add a place
+            </GhostButton>
+            <UseMyLocationButton align="start" />
+            <p className="text-caption text-text-muted basis-full md:basis-auto">
+              Search at the top of the page
+              <span className="hidden md:inline">
+                , or press <kbd className="font-[inherit]">{shortcutHint}</kbd> or{" "}
+                <kbd className="font-[inherit]">/</kbd>
+              </span>
+              .
+            </p>
+          </div>
         </Card>
 
         <Card label="Saved places">
           {sorted.length === 0 ? (
             <EmptyState
               title="No saved places yet"
-              body="Search for a place above, then save it to keep it here."
+              body="Search for a place at the top of the page, then save it to keep it here."
             />
           ) : (
             <ul className="flex flex-col">

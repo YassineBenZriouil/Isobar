@@ -1,6 +1,7 @@
 import { Clock, MapPin, Search, Star, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
+import { useOnline } from "@/lib/useOnline";
 import { MIN_SEARCH_LENGTH, useLocationSearch } from "@/services/weather/hooks";
 import type { GeoLocation } from "@/services/weather/models";
 import { useLocations } from "@/stores";
@@ -9,6 +10,8 @@ import { isApplePlatform, registerSearchShortcut } from "./shortcuts";
 import { useDebouncedValue } from "./useDebouncedValue";
 
 export const SEARCH_DEBOUNCE_MS = 250;
+
+export const OFFLINE_SEARCH_MESSAGE = "You're offline. Connect to the internet to search for places.";
 
 export interface LocationSearchProps {
   /** Called after the chosen place has been made active. */
@@ -55,11 +58,17 @@ export function LocationSearch({
   const trimmed = query.trim();
   const debounced = useDebouncedValue(trimmed, SEARCH_DEBOUNCE_MS);
   const search = useLocationSearch(debounced);
+  const online = useOnline();
   const isSearchMode = trimmed.length >= MIN_SEARCH_LENGTH;
-  const pending = isSearchMode && (debounced !== trimmed || search.isFetching);
+  // With networkMode "offlineFirst" a search made offline pauses instead of failing: say so.
+  // Cached results for the same query still show.
+  const offline =
+    isSearchMode && search.data === undefined && (search.fetchStatus === "paused" || !online);
+  const pending = isSearchMode && !offline && (debounced !== trimmed || search.isFetching);
 
   const options = useMemo<OptionItem[]>(() => {
     if (isSearchMode) {
+      if (offline) return [];
       if (pending && (search.data ?? []).length === 0) return [];
       if (search.isError) return [];
       return uniquePlaces(search.data ?? []).map((location) => ({
@@ -79,7 +88,7 @@ export function LocationSearch({
         (location): OptionItem => ({ key: `favourites-${location.id}`, group: "favourites", location }),
       ),
     ];
-  }, [isSearchMode, pending, search.data, search.isError, trimmed, recents, saved]);
+  }, [isSearchMode, offline, pending, search.data, search.isError, trimmed, recents, saved]);
 
   // With a query the first result is active, so Enter takes it (search pattern).
   const keyedIndex = activeKey === null ? -1 : options.findIndex((option) => option.key === activeKey);
@@ -161,7 +170,8 @@ export function LocationSearch({
   if (trimmed.length > 0 && !isSearchMode) {
     message = { text: `Type at least ${MIN_SEARCH_LENGTH} characters.`, tone: "muted" };
   } else if (isSearchMode && options.length === 0) {
-    if (pending) message = { text: "Searching…", tone: "muted" };
+    if (offline) message = { text: OFFLINE_SEARCH_MESSAGE, tone: "muted" };
+    else if (pending) message = { text: "Searching…", tone: "muted" };
     else if (search.isError) {
       message = { text: "Couldn't search places. Check your connection and try again.", tone: "error" };
     } else if (search.data !== undefined) {
@@ -179,7 +189,9 @@ export function LocationSearch({
 
   const announcement = !open
     ? ""
-    : isSearchMode && !pending && !search.isError && search.data !== undefined
+    : offline
+      ? OFFLINE_SEARCH_MESSAGE
+      : isSearchMode && !pending && !search.isError && search.data !== undefined
       ? options.length === 0
         ? "No places found."
         : `${options.length} ${options.length === 1 ? "place" : "places"} found.`

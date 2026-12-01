@@ -12,6 +12,7 @@ import {
   yAxisProps,
   type SeriesIndex,
 } from "@/components/charts";
+import { RefreshCw } from "lucide-react";
 import { Card, DisplayValue, GhostButton, SourceNote } from "@/components/ui";
 import { ConditionIcon } from "@/components/weather";
 import { cn } from "@/lib/cn";
@@ -22,7 +23,9 @@ import {
   formatTemperature,
   formatWind,
 } from "@/lib/format";
+import { describeQueryError } from "@/lib/queryCopy";
 import { UNIT_SYMBOLS } from "@/lib/units";
+import { useOnline } from "@/lib/useOnline";
 import { useForecast } from "@/services/weather/hooks";
 import type { ForecastBundle, GeoLocation, WeatherServiceError } from "@/services/weather/models";
 import { usePreferences, useTheme, type Preferences } from "@/stores";
@@ -35,7 +38,7 @@ import {
   toggleComparison,
   type ChartRow,
 } from "./comparison";
-import { placeDetail } from "./placeLabel";
+import { placeDetail, placeFullName } from "./placeLabel";
 
 type ForecastQuery = UseQueryResult<ForecastBundle, WeatherServiceError>;
 
@@ -85,6 +88,7 @@ export interface ComparePlacesProps {
 /** Pick 2 to 4 places; compare current conditions and the next 24 hours side by side. */
 export function ComparePlaces({ candidates }: ComparePlacesProps) {
   const { preferences } = usePreferences();
+  const online = useOnline();
   const candidateIds = useMemo(() => candidates.map((place) => place.id), [candidates]);
   const [chosen, setChosen] = useState<string[]>(() => candidateIds.slice(0, MIN_COMPARE));
   const [limitHit, setLimitHit] = useState(false);
@@ -151,12 +155,17 @@ export function ComparePlaces({ candidates }: ComparePlacesProps) {
         </p>
       </fieldset>
 
+      {/* One announcement for all failed places; the visible blocks below are not live regions. */}
+      <p className="sr-only" role="status">
+        {columns.length >= MIN_COMPARE ? failureAnnouncement(columns, online) : ""}
+      </p>
+
       {columns.length < MIN_COMPARE ? (
         <p className="mt-4 text-body text-text-muted">Pick at least {MIN_COMPARE} places to compare.</p>
       ) : (
         <>
-          <ComparisonTable columns={columns} prefs={preferences} />
-          <ComparisonStack columns={columns} prefs={preferences} />
+          <ComparisonTable columns={columns} prefs={preferences} online={online} />
+          <ComparisonStack columns={columns} prefs={preferences} online={online} />
           <div className="mt-6">
             <h3 className="text-label uppercase text-text-muted mb-3">Temperature, next {CHART_HOURS} hours</h3>
             <TemperatureComparison columns={columns} prefs={preferences} />
@@ -181,28 +190,59 @@ function toSeriesIndex(slot: number): SeriesIndex {
   }
 }
 
-function ColumnStatus({ query }: { query: ForecastQuery }) {
-  if (query.isError) {
-    return (
-      <span className="flex flex-col items-start gap-1">
-        <span className="text-error-text">Couldn't load.</span>
-        <GhostButton
-          className="-ml-3"
-          borderless
-          onClick={() => {
-            void query.refetch();
-          }}
-        >
-          Try again
-        </GhostButton>
-      </span>
-    );
-  }
+/**
+ * Nothing to show: the query failed, or it is paused because the browser is offline
+ * (networkMode "offlineFirst"). The error is shown once per place, not in every cell.
+ */
+function hasFailed(query: ForecastQuery): boolean {
+  return query.data === undefined && (query.isError || query.fetchStatus === "paused");
+}
+
+function failureCopy(query: ForecastQuery, online: boolean) {
+  return describeQueryError(query.error, "the forecast", online && query.fetchStatus !== "paused");
+}
+
+function failureAnnouncement(columns: Column[], online: boolean): string {
+  const failed = columns.filter((column) => hasFailed(column.query));
+  const first = failed[0];
+  if (!first) return "";
+  const names = failed.map((column) => column.place.name).join(", ");
+  const { title } = failureCopy(first.query, online);
+  return `${names}: ${title}`;
+}
+
+/** One error per failed place: what happened, what to do, and one retry. */
+function PlaceError({ place, query, online }: { place: GeoLocation; query: ForecastQuery; online: boolean }) {
+  const { title, body } = failureCopy(query, online);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="text-value text-error-text">{title}</p>
+      {body !== "" && <p className="text-body text-text-muted">{body}</p>}
+      <GhostButton
+        className="mt-1"
+        disabled={query.isFetching}
+        aria-busy={query.isFetching || undefined}
+        aria-label={`Try again for ${placeFullName(place)}`}
+        icon={<RefreshCw aria-hidden="true" size={16} strokeWidth={1.75} />}
+        onClick={() => {
+          void query.refetch();
+        }}
+      >
+        Try again
+      </GhostButton>
+    </div>
+  );
+}
+
+function CellValue({ metric, query, prefs }: { metric: Metric; query: ForecastQuery; prefs: Preferences }) {
+  if (query.data) return <MetricValue metric={metric} bundle={query.data} prefs={prefs} />;
+  if (hasFailed(query)) return <DisplayValue value={NOT_AVAILABLE} />;
   return <span className="text-text-muted">Loading…</span>;
 }
 
 /** Desktop: places as columns, metrics as rows. */
-function ComparisonTable({ columns, prefs }: { columns: Column[]; prefs: Preferences }) {
+function ComparisonTable({ columns, prefs, online }: { columns: Column[]; prefs: Preferences; online: boolean }) {
+  const anyFailed = columns.some((column) => hasFailed(column.query));
   return (
     <div className="hidden md:block mt-4 overflow-x-auto">
       <table className="w-full table-fixed text-body text-text-secondary tabular-nums">
@@ -224,6 +264,18 @@ function ComparisonTable({ columns, prefs }: { columns: Column[]; prefs: Prefere
           </tr>
         </thead>
         <tbody>
+          {anyFailed && (
+            <tr className="border-b border-border-subtle">
+              <th scope="row" className="py-2 pr-3 text-left font-normal text-text-muted whitespace-nowrap align-top">
+                Status
+              </th>
+              {columns.map(({ place, query }) => (
+                <td key={place.id} className="py-3 px-3 align-top">
+                  {hasFailed(query) && <PlaceError place={place} query={query} online={online} />}
+                </td>
+              ))}
+            </tr>
+          )}
           {METRICS.map((metric) => (
             <tr key={metric.label} className="border-b border-border-subtle last:border-b-0">
               <th scope="row" className="py-2 pr-3 text-left font-normal text-text-muted whitespace-nowrap">
@@ -231,11 +283,7 @@ function ComparisonTable({ columns, prefs }: { columns: Column[]; prefs: Prefere
               </th>
               {columns.map(({ place, query }) => (
                 <td key={place.id} className="py-2 px-3 text-value">
-                  {query.data ? (
-                    <MetricValue metric={metric} bundle={query.data} prefs={prefs} />
-                  ) : (
-                    <ColumnStatus query={query} />
-                  )}
+                  <CellValue metric={metric} query={query} prefs={prefs} />
                 </td>
               ))}
             </tr>
@@ -260,7 +308,7 @@ function MetricValue({ metric, bundle, prefs }: { metric: Metric; bundle: Foreca
 }
 
 /** Phones: one block per place, stacked. */
-function ComparisonStack({ columns, prefs }: { columns: Column[]; prefs: Preferences }) {
+function ComparisonStack({ columns, prefs, online }: { columns: Column[]; prefs: Preferences; online: boolean }) {
   return (
     <ul className="md:hidden mt-4 flex flex-col">
       {columns.map(({ place, query, series }) => (
@@ -283,10 +331,10 @@ function ComparisonStack({ columns, prefs }: { columns: Column[]; prefs: Prefere
                 </div>
               ))}
             </dl>
+          ) : hasFailed(query) ? (
+            <PlaceError place={place} query={query} online={online} />
           ) : (
-            <p className="text-body">
-              <ColumnStatus query={query} />
-            </p>
+            <p className="text-body text-text-muted">Loading…</p>
           )}
         </li>
       ))}
@@ -322,7 +370,12 @@ function TemperatureComparison({ columns, prefs }: { columns: Column[]; prefs: P
   const { effectiveTheme } = useTheme();
   const loaded = columns.filter((column) => column.query.data !== undefined);
   if (loaded.length === 0) {
-    return <p className="text-body text-text-muted">Loading…</p>;
+    const allFailed = columns.every((column) => hasFailed(column.query));
+    return (
+      <p className="text-body text-text-muted">
+        {allFailed ? "The chart appears once the forecasts load." : "Loading…"}
+      </p>
+    );
   }
   const rows = buildChartRows(
     columns.map((column) => column.query.data),

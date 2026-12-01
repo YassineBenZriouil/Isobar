@@ -1,5 +1,6 @@
 import type { GridSample } from "@/services/weather/models";
-import { arrowImage, formatCoordinates, gridToGeoJSON, toMapBounds, valuesInView } from "./gridFeatures";
+import { formatCoordinates } from "@/lib/format";
+import { arrowImage, gridToGeoJSON, toMapBounds, valuesInView } from "./gridFeatures";
 import { displayedFrame, minutesAgo, nextFrame } from "./radar";
 
 const prefs = { temperatureUnit: "celsius", windUnit: "kmh", precipitationUnit: "mm" } as const;
