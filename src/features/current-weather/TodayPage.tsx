@@ -4,23 +4,16 @@ import { AirQualitySummaryCard } from "@/features/air-quality";
 import { DailyForecast, HourlyForecast } from "@/features/forecasts";
 import { InsightsCard } from "@/features/insights";
 import { Fragment } from "react";
-import { formatCoordinates, formatTime } from "@/lib/format";
+import { formatTime } from "@/lib/format";
 import { describeQueryError, staleReason } from "@/lib/queryCopy";
 import { useOnline } from "@/lib/useOnline";
 import { useAirQuality, useForecast } from "@/services/weather/hooks";
-import type { AirQualityBundle, ForecastBundle, GeoLocation } from "@/services/weather/models";
+import type { AirQualityBundle, ForecastBundle } from "@/services/weather/models";
 import { useLocations, usePreferences, type Preferences } from "@/stores";
 import { ConditionDetailsCard } from "./ConditionDetailsCard";
 import { CurrentConditionsCard } from "./CurrentConditionsCard";
 import { useNow } from "./useNow";
-
-/** "Region, Country"; coordinates for a place without either (device location). */
-function placeMeta(location: GeoLocation): string {
-  const parts = [location.admin1, location.country].filter(
-    (part, index, all): part is string => part !== null && part !== "" && all.indexOf(part) === index,
-  );
-  return parts.length === 0 ? formatCoordinates(location.latitude, location.longitude) : parts.join(", ");
-}
+import { placeMeta } from "@/lib/pageMeta";
 
 /**
  * The canonical page meta line: "<place> · <time> local time · Updated <time>". Each segment

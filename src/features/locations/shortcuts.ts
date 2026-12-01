@@ -27,7 +27,7 @@ export function isFocusSearchShortcut(event: KeyboardEvent): boolean {
 }
 
 /**
- * Several search fields can be mounted at once (header, Places page). Only the most recently
+ * More than one search field may be mounted (today only the header has one). Only the most recently
  * mounted field that asked for the shortcut receives it.
  */
 const handlers: (() => void)[] = [];
