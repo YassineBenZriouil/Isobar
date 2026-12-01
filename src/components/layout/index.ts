@@ -1,2 +1,11 @@
 export { Page } from "./Page";
 export type { PageProps, PageWidth } from "./Page";
+export { Sidebar, type SidebarProps } from "./Sidebar";
+export { TabBar, type TabBarProps } from "./TabBar";
+export { TopBar, type TopBarProps } from "./TopBar";
+export { ThemeToggle } from "./ThemeToggle";
+export { SkipLink } from "./SkipLink";
+export { NotFound } from "./NotFound";
+export { RouteFallback } from "./RouteFallback";
+export { TAB_BAR_SLOTS, isRootPath, type NavItem } from "./nav";
+export { APP_VERSION } from "./version";
