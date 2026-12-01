@@ -73,6 +73,7 @@ export function SegmentedControl<T extends string | number>({
       aria-disabled={disabled || undefined}
       className={cn(
         "relative bg-surface-chrome border border-border-subtle rounded-control p-[3px]",
+        "isolate",
         fullWidth ? "flex w-full" : "inline-flex max-w-full",
         disabled && "opacity-40",
         className,
