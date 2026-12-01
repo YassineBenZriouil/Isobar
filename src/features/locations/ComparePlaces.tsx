@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import {
   ChartFrame,
+  chartTooltipProps,
   SERIES_STYLES,
   SeriesMarker,
   gridProps,
@@ -34,7 +35,6 @@ import {
   toggleComparison,
   type ChartRow,
 } from "./comparison";
-import { lineTooltipProps } from "./chartTooltip";
 import { placeDetail } from "./placeLabel";
 
 type ForecastQuery = UseQueryResult<ForecastBundle, WeatherServiceError>;
@@ -425,7 +425,7 @@ function TemperatureChart({
         />
         <YAxis {...yAxisProps} domain={domain} allowDecimals={false} tickFormatter={(value: number) => `${value}°`} />
         <Tooltip
-          {...lineTooltipProps({
+          {...chartTooltipProps({
             formatLabel: (label) => (typeof label === "number" ? hourLabel(label) : label),
             formatValue: (value) => (typeof value === "number" ? `${Math.round(value)}${unitSymbol}` : value),
           })}

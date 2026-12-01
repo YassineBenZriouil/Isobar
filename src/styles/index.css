@@ -23,3 +23,10 @@ body {
   outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
   outline-offset: var(--ybz-focus-offset);
 }
+
+/* Text fields show focus with their border (YBZ input recipe), not an outline. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
