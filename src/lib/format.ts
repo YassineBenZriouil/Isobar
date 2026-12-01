@@ -169,37 +169,43 @@ function zone(timezone: string | null | undefined): string {
   return timezone ?? "UTC";
 }
 
-function hourOptions(timeFormat: Preferences["timeFormat"]): Intl.DateTimeFormatOptions {
-  if (timeFormat === "12h") return { hour12: true };
-  if (timeFormat === "24h") return { hourCycle: "h23" };
-  return {};
+/** "12h" or "24h": the preference, or for "auto" the hour cycle of the user's locale. */
+function hourCycle(timeFormat: Preferences["timeFormat"]): "12h" | "24h" {
+  if (timeFormat !== "auto") return timeFormat;
+  const cycle = dateFormat({ hour: "numeric" }).resolvedOptions().hourCycle;
+  return cycle === "h11" || cycle === "h12" ? "12h" : "24h";
 }
 
-/** Clock time at the location, e.g. "14:05" or "2:05 PM". */
+/**
+ * 12-hour clocks use a numeric hour ("6:33 AM"); 24-hour clocks pad it ("06:33", "00:00")
+ * with an explicit h23 cycle so midnight never reads "24".
+ */
+function hourOptions(timeFormat: Preferences["timeFormat"]): Intl.DateTimeFormatOptions {
+  return hourCycle(timeFormat) === "12h"
+    ? { hour: "numeric", hour12: true }
+    : { hour: "2-digit", hourCycle: "h23" };
+}
+
+/** Clock time at the location, e.g. "14:05", "06:33" or "2:05 PM". */
 export function formatTime(
   epochMs: number | null,
   timezone: string | null | undefined,
   prefs: Pick<Preferences, "timeFormat">,
 ): string {
   if (epochMs === null || !Number.isFinite(epochMs)) return NOT_AVAILABLE;
-  return dateFormat({
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: zone(timezone),
-    ...hourOptions(prefs.timeFormat),
-  }).format(epochMs);
+  return dateFormat({ minute: "2-digit", timeZone: zone(timezone), ...hourOptions(prefs.timeFormat) }).format(
+    epochMs,
+  );
 }
 
-/** Hour only, for chart axes, e.g. "14" or "2 PM". */
+/** Hour only, for chart axes: "06", "18" on a 24-hour clock, "6 AM" on a 12-hour one. */
 export function formatHour(
   epochMs: number | null,
   timezone: string | null | undefined,
   prefs: Pick<Preferences, "timeFormat">,
 ): string {
   if (epochMs === null || !Number.isFinite(epochMs)) return NOT_AVAILABLE;
-  return dateFormat({ hour: "numeric", timeZone: zone(timezone), ...hourOptions(prefs.timeFormat) }).format(
-    epochMs,
-  );
+  return dateFormat({ timeZone: zone(timezone), ...hourOptions(prefs.timeFormat) }).format(epochMs);
 }
 
 /** Weekday at the location, e.g. "Mon"; `long` gives "Monday"; `withDate` adds "1 Dec". */
@@ -222,6 +228,23 @@ export function formatDate(epochMs: number | null, timezone: string | null | und
   return dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: zone(timezone) }).format(
     epochMs,
   );
+}
+
+/** Day and month at the location, in the locale's order, e.g. "24 Nov" or "Nov 24". */
+export function formatShortDate(epochMs: number, timezone: string | null): string {
+  if (!Number.isFinite(epochMs)) return NOT_AVAILABLE;
+  return dateFormat({ day: "numeric", month: "short", timeZone: zone(timezone) }).format(epochMs);
+}
+
+/** Latitude and longitude with hemisphere letters, e.g. "51.51° N, 0.13° W". */
+export function formatCoordinates(latitude: number, longitude: number): string {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return NOT_AVAILABLE;
+  const part = (value: number, positive: string, negative: string) => {
+    const rounded = roundTo(value, 2);
+    const digits = number(Math.abs(rounded), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${digits}° ${rounded < 0 ? negative : positive}`;
+  };
+  return `${part(latitude, "N", "S")}, ${part(longitude, "E", "W")}`;
 }
 
 /** A length of time, e.g. "10 h 32 min", "45 min". */

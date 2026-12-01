@@ -1,15 +1,23 @@
 import { History, Map as MapIcon, MapPin, Settings, Sun, Wind } from "lucide-react";
 import { lazy, type ComponentType } from "react";
 import type { NavItem } from "@/components/layout";
-import { AirQualityPage } from "@/features/air-quality";
 import { TodayPage } from "@/features/current-weather";
-import { HistoryPage } from "@/features/history";
-import { PlacesPage } from "@/features/locations";
-import { SettingsPage } from "@/features/settings";
 
-/** MapLibre is heavy: the map page is its own chunk, loaded on first visit. */
+/*
+ * Today is the landing page and stays in the main chunk. Every other page loads on first
+ * visit (router.tsx wraps each route in Suspense with RouteFallback); the map page in
+ * particular keeps MapLibre out of the main chunk.
+ */
+const AirQualityPage = lazy(() =>
+  import("@/features/air-quality").then((module) => ({ default: module.AirQualityPage })),
+);
 const WeatherMapPage = lazy(() =>
   import("@/features/weather-map").then((module) => ({ default: module.WeatherMapPage })),
+);
+const HistoryPage = lazy(() => import("@/features/history").then((module) => ({ default: module.HistoryPage })));
+const PlacesPage = lazy(() => import("@/features/locations").then((module) => ({ default: module.PlacesPage })));
+const SettingsPage = lazy(() =>
+  import("@/features/settings").then((module) => ({ default: module.SettingsPage })),
 );
 
 export interface AppRoute extends NavItem {

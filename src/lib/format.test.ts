@@ -9,6 +9,9 @@ import {
   formatPrecipitation,
   formatPressure,
   formatTemperature,
+  formatCoordinates,
+  formatHour,
+  formatShortDate,
   formatTime,
   formatWind,
   NOT_AVAILABLE,
@@ -101,6 +104,48 @@ describe("time formatting in the location's time zone", () => {
   it("respects the 12h / 24h preference", () => {
     expect(formatTime(noonUtc, "Asia/Tokyo", imperial)).toMatch(/^9:00\sPM$/);
     expect(formatTime(Date.UTC(2026, 11, 1, 0, 5), "UTC", metric)).toBe("00:05");
+  });
+
+  it("pads 24-hour times in every locale and leaves 12-hour times unpadded", () => {
+    const early = Date.UTC(2026, 11, 1, 6, 33);
+    const midnight = Date.UTC(2026, 11, 1, 0, 0);
+    for (const locale of ["en-US", "en-GB", "de-DE", "fr-FR"]) {
+      vi.spyOn(navigator, "language", "get").mockReturnValue(locale);
+      expect(formatTime(early, "UTC", metric)).toBe("06:33");
+      expect(formatTime(midnight, "UTC", metric)).toBe("00:00");
+      expect(formatHour(early, "UTC", metric)).toMatch(/^06\b/);
+      expect(formatHour(midnight, "UTC", metric)).toMatch(/^00\b/);
+      vi.restoreAllMocks();
+    }
+    expect(formatTime(early, "UTC", imperial)).toMatch(/^6:33\sAM$/);
+    expect(formatHour(early, "UTC", imperial)).toMatch(/^6\sAM$/);
+  });
+
+  it("follows the locale's clock on auto", () => {
+    const early = Date.UTC(2026, 11, 1, 6, 33);
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+    expect(formatTime(early, "UTC", { timeFormat: "auto" })).toBe("06:33");
+    expect(formatHour(early, "UTC", { timeFormat: "auto" })).toBe("06");
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    expect(formatTime(early, "UTC", { timeFormat: "auto" })).toMatch(/^6:33\sAM$/);
+    vi.restoreAllMocks();
+  });
+
+  it("formats a short date in the location's zone and the locale's order", () => {
+    const lateUtc = Date.UTC(2026, 10, 24, 23, 30);
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+    expect(formatShortDate(lateUtc, "Europe/London")).toBe("24 Nov");
+    expect(formatShortDate(lateUtc, "Asia/Tokyo")).toBe("25 Nov");
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    expect(formatShortDate(lateUtc, null)).toBe("Nov 24");
+    vi.restoreAllMocks();
+  });
+
+  it("formats coordinates with hemisphere letters", () => {
+    expect(formatCoordinates(51.5074, -0.1278)).toBe("51.51° N, 0.13° W");
+    expect(formatCoordinates(-33.8688, 151.2093)).toBe("33.87° S, 151.21° E");
+    expect(formatCoordinates(0, 0)).toBe("0.00° N, 0.00° E");
+    expect(formatCoordinates(-0.001, 0)).toBe("0.00° N, 0.00° E");
   });
 
   it("falls back to UTC when the zone is unknown", () => {

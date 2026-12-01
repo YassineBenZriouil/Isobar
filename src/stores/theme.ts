@@ -6,9 +6,11 @@
  */
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
-import { createPersistedStore } from "@/lib/storage";
+import { createPersistedStore, type PersistedStore } from "@/lib/storage";
 
 export const THEME_STORAGE_KEY = "theme";
+/** `?theme=dark|light|auto` pins the theme for this window, as the pre-paint script does. */
+export const THEME_URL_PARAM = "theme";
 
 export type Theme = "dark" | "light" | "auto";
 export type EffectiveTheme = "dark" | "light";
@@ -23,11 +25,64 @@ export function parseTheme(raw: string | null): Theme {
   return result.success ? result.data : "dark";
 }
 
-export const themeStore = createPersistedStore<Theme>({
+const storedTheme = createPersistedStore<Theme>({
   key: THEME_STORAGE_KEY,
   parse: parseTheme,
   serialize: (value) => value,
 });
+
+/* ---- URL override ("URL wins", as in FlipClock) ------------------------------------- */
+
+/** The `?theme=` value, or null when absent. Read exactly like the pre-paint script in index.html. */
+export function readUrlTheme(): Theme | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = new URLSearchParams(window.location.search).get(THEME_URL_PARAM);
+    return raw ? parseTheme(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Rewrites `?theme=` in place, only when the URL already has it. */
+function writeUrlTheme(theme: Theme): void {
+  if (typeof window === "undefined") return;
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(THEME_URL_PARAM)) return;
+    url.searchParams.set(THEME_URL_PARAM, theme);
+    // Keep the router's history state; only the query string changes.
+    window.history.replaceState(window.history.state, "", url);
+  } catch {
+    // History unavailable: the in-memory value still applies.
+  }
+}
+
+let urlTheme: Theme | null = readUrlTheme();
+
+/**
+ * The effective preference: `?theme=` when present (never persisted on load), otherwise the
+ * stored value. An explicit change (setTheme / toggleTheme) is stored and, when the URL
+ * carries the parameter, written back to it so the pin and the label stay in step.
+ */
+export const themeStore: PersistedStore<Theme> = {
+  getSnapshot: () => urlTheme ?? storedTheme.getSnapshot(),
+  subscribe: storedTheme.subscribe,
+  set(next) {
+    if (urlTheme !== null) {
+      urlTheme = next;
+      writeUrlTheme(next);
+    }
+    storedTheme.set(next);
+  },
+  update(updater) {
+    themeStore.set(updater(themeStore.getSnapshot()));
+  },
+  reload() {
+    urlTheme = readUrlTheme();
+    storedTheme.reload();
+  },
+};
 
 /* ---- System preference (prefers-color-scheme) --------------------------------------- */
 

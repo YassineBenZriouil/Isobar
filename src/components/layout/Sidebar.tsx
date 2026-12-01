@@ -46,12 +46,12 @@ export function Sidebar({ items, className }: SidebarProps) {
                 end={isRootPath(item.path)}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2.5 px-3 py-[0.55rem] rounded-tab text-[0.8rem] tracking-ui",
+                    "flex items-center gap-2.5 px-3 py-[0.55rem] rounded-tab text-tab",
                     "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
                     "focus-visible:outline-offset-[-2px]",
                     isActive
                       ? "bg-state-active text-text-primary font-medium"
-                      : "text-text-muted hover:bg-state-hover hover:text-text-secondary focus-visible:bg-state-hover active:bg-state-active",
+                      : "font-normal text-text-muted hover:bg-state-hover hover:text-text-secondary focus-visible:bg-state-hover active:bg-state-active",
                   )
                 }
               >

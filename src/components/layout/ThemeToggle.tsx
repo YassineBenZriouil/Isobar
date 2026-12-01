@@ -16,13 +16,13 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={toggleTheme}
       className={cn(
         "flex w-full items-center gap-2.5 px-3 py-[0.55rem] rounded-tab text-left",
-        "text-[0.8rem] tracking-ui text-text-muted hover:bg-state-hover hover:text-text-secondary active:bg-state-active",
+        "text-tab font-normal text-text-muted hover:bg-state-hover hover:text-text-secondary active:bg-state-active",
         "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
         "focus-visible:bg-state-hover focus-visible:outline-offset-[-2px]",
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-icon-sm shrink-0 text-text-ghost" strokeWidth={1.75} />
+      <Icon aria-hidden="true" className="size-icon-sm shrink-0 text-icon-inactive" strokeWidth={1.75} />
       <span>{target}</span>
     </button>
   );

@@ -1,9 +1,11 @@
 export { Card, type CardProps } from "./Card";
 export {
   Button,
+  DangerButton,
   GhostButton,
   IconButton,
   type ButtonProps,
+  type DangerButtonProps,
   type GhostButtonProps,
   type IconButtonProps,
 } from "./Button";

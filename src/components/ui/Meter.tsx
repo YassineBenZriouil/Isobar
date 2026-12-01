@@ -24,7 +24,7 @@ export function Meter({ label, value, min = 0, max, valueText, hideLabel = false
   return (
     <div className={cn("min-w-0", className)}>
       {!hideLabel && (
-        <div className="flex justify-between gap-3 mb-1.5 text-[0.72rem] font-medium text-text-muted tabular-nums" aria-hidden="true">
+        <div className="flex justify-between gap-3 mb-1.5 text-caption font-medium text-text-muted tabular-nums" aria-hidden="true">
           <span>{label}</span>
           <span>{text}</span>
         </div>

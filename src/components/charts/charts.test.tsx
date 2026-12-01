@@ -12,6 +12,23 @@ describe("charts", () => {
       </ChartFrame>,
     );
     expect(screen.getByText("Temperature rises from 4° to 11° by 15:00.")).toHaveClass("sr-only");
+    expect(screen.getByRole("figure", { name: "Temperature rises from 4° to 11° by 15:00." })).toBeInTheDocument();
+  });
+
+  it("ChartFrame turns off Recharts' keyboard layer so the chart is not a tab stop", () => {
+    const seen: (boolean | undefined)[] = [];
+    function FakeChart({ accessibilityLayer }: { accessibilityLayer?: boolean }) {
+      seen.push(accessibilityLayer);
+      return <svg data-testid="chart" />;
+    }
+    const { container } = render(
+      <ChartFrame summary="Summary.">
+        <FakeChart accessibilityLayer />
+      </ChartFrame>,
+    );
+    expect(seen.every((value) => value === false)).toBe(true);
+    expect(container.querySelector("[tabindex]")).toBeNull();
+    expect(container.querySelector('[role="application"]')).toBeNull();
   });
 
   it("encodes four series by grey and stroke style", () => {

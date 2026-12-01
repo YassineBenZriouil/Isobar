@@ -11,6 +11,8 @@ export interface TabBarProps {
 /**
  * Phone navigation (below 768px): 56px items, 18px icon over the label, active item in
  * primary text with no fill, pads the home indicator with the bottom safe-area inset.
+ * Inactive labels use `text.muted` (AA on chrome in both themes) rather than the spec's
+ * `text.ghost` (E2: 3.9:1 dark, 3.3:1 light); inactive icons stay `icon.inactive`.
  */
 export function TabBar({ items, className }: TabBarProps) {
   return (
@@ -32,12 +34,20 @@ export function TabBar({ items, className }: TabBarProps) {
                 cn(
                   "flex min-h-tab-bar flex-col items-center justify-center gap-[3px] px-1",
                   "active:bg-state-hover focus-visible:bg-state-hover focus-visible:outline-offset-[-2px]",
-                  isActive ? "text-text-primary" : "text-text-ghost",
+                  isActive ? "text-text-primary" : "text-text-muted",
                 )
               }
             >
-              <item.icon aria-hidden="true" strokeWidth={1.75} className="size-icon-md shrink-0" />
-              <span className="block max-w-(--ybz-size-tab-bar-label) truncate text-tab-bar">{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <item.icon
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className={cn("size-icon-md shrink-0", isActive ? "text-icon-active" : "text-icon-inactive")}
+                  />
+                  <span className="block max-w-(--ybz-size-tab-bar-label) truncate text-tab-bar">{item.label}</span>
+                </>
+              )}
             </NavLink>
           </li>
         ))}

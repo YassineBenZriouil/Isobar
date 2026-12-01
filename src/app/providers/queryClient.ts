@@ -10,8 +10,17 @@ export function isPermanentError(error: unknown): boolean {
   );
 }
 
+/**
+ * Timeouts are not retried: each attempt already waited the full 10 s, so retrying would
+ * keep the user waiting over half a minute before the error shows.
+ */
+export function isTimeoutError(error: unknown): boolean {
+  return error instanceof WeatherServiceError && error.kind === "timeout";
+}
+
+/** Up to two retries for transient failures (network, rate-limit, unavailable, unknown). */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  return !isPermanentError(error) && failureCount < 2;
+  return !isPermanentError(error) && !isTimeoutError(error) && failureCount < 2;
 }
 
 export function createQueryClient(): QueryClient {
