@@ -58,7 +58,7 @@ export function AppShell() {
           actions={
             <>
               <UseMyLocationButton />
-              <SettingsLink active={pathname === "/settings"} />
+              <SettingsLink active={pathname === "/settings" || pathname === "/about"} />
             </>
           }
         />

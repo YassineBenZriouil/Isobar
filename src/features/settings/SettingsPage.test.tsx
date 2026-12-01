@@ -57,10 +57,6 @@ describe("SettingsPage", () => {
     locationsStore.reload();
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("says changes save automatically", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
@@ -157,28 +153,9 @@ describe("SettingsPage", () => {
     expect(localStorage.getItem("theme")).toBe("dark");
   });
 
-  it("reports whether the OpenWeatherMap fallback is configured", () => {
-    vi.stubEnv("VITE_OPENWEATHERMAP_API_KEY", "");
-    const { unmount } = render(
-      <MemoryRouter>
-        <SettingsPage />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText("Not configured")).toBeInTheDocument();
-    unmount();
-    vi.stubEnv("VITE_OPENWEATHERMAP_API_KEY", "key");
+  it("links to About Isobar, which holds the data sources and version", () => {
     renderPage();
-    expect(screen.getByText("Configured")).toBeInTheDocument();
-  });
-
-  it("links every data source", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: /Open-Meteo/ })).toHaveAttribute("href", "https://open-meteo.com/");
-    expect(screen.getByRole("link", { name: /RainViewer/ })).toHaveAttribute("href", "https://www.rainviewer.com/");
-    expect(screen.getByRole("link", { name: /OpenFreeMap/ })).toHaveAttribute("href", "https://openfreemap.org/");
-    expect(screen.getByRole("link", { name: /OpenStreetMap/ })).toHaveAttribute(
-      "href",
-      "https://www.openstreetmap.org/copyright",
-    );
+    expect(screen.getByRole("link", { name: /About Isobar/ })).toHaveAttribute("href", "/about");
+    expect(screen.queryByRole("link", { name: /Open-Meteo/ })).toBeNull();
   });
 });

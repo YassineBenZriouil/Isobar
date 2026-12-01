@@ -1,6 +1,6 @@
 # Architecture
 
-Weather is a client-only React application. There is no backend: the browser talks to keyless public APIs directly. This document describes the contracts between the parts of the codebase as they are implemented. If you change a contract here, change the code that implements it in the same commit, and the other way round.
+Isobar is a client-only React weather application. There is no backend: the browser talks to keyless public APIs directly. This document describes the contracts between the parts of the codebase as they are implemented. If you change a contract here, change the code that implements it in the same commit, and the other way round.
 
 Provider details (endpoints, limits, attribution, caching) are in [API-PROVIDERS.md](API-PROVIDERS.md).
 
@@ -11,7 +11,7 @@ Provider details (endpoints, limits, attribution, caching) are in [API-PROVIDERS
 | Language | TypeScript (strict, `noUncheckedIndexedAccess`) | Typed provider boundaries; no `.js` app modules |
 | Build | Vite 8 | Replaced Create React App (unmaintained) |
 | UI | React 19 | |
-| Routing | React Router 8 (`react-router`) | Six pages, real URLs, back button works |
+| Routing | React Router 8 (`react-router`) | Seven pages, real URLs, back button works |
 | Styling | Tailwind CSS 4 + YBZ Design System tokens | `vendor/YBZ-Design-System` (submodule) is the visual spec |
 | Data | TanStack Query 5 | Caching, deduplication, background refresh, cached data while offline |
 | Validation | Zod 4 | Every external response is parsed at the provider boundary; persisted state is parsed on load |
@@ -36,11 +36,13 @@ src/
     router/                    routes.ts (the registry), router.tsx (route objects + 404)
     layouts/                   AppShell
   components/
+    brand/                     IsobarMark, IsobarLogo (the product mark and lockup, currentColor)
     ui/                        YBZ recipes: Card, Button, GhostButton, DangerButton, IconButton, SegmentedControl, Toggle,
                                Badge, Divider, Input, TextField, Select, Skeleton, LoadingNotice, EmptyState,
                                ErrorState, Meter, DataRow, DisplayValue, Dialog, StaleNotice, SourceNote
     layout/                    Page, Sidebar, TabBar, TopBar, ThemeToggle, SkipLink, NotFound, RouteFallback
     weather/                   ConditionIcon, WindDirection
+    reactbits/                 Threads (ported React Bits WebGL component; the signature motion, see brand.md)
     charts/                    ChartFrame, ChartTooltipContent, SeriesMarker, series styles, Recharts prop helpers
   features/
     current-weather/           TodayPage, current conditions, useNow
@@ -51,6 +53,7 @@ src/
     locations/                 LocationSearch, UseMyLocationButton, PlacesPage (saved, favourites, recents, compare), search shortcut
     weather-map/               WeatherMapPage (MapLibre), map style recolouring, radar, grid features
     settings/                  SettingsPage
+    about/                     AboutPage (what Isobar shows, data sources, limits, privacy, version)
   services/
     http.ts                    fetchJson: timeout, error-kind mapping, Zod parse
     weather/
@@ -74,12 +77,12 @@ Work is split by folder so parallel agents never edit the same file. Each featur
 | Owner | Files |
 |---|---|
 | Foundation | `src/stores/`, `src/lib/`, `src/components/ui/`, `src/components/weather/`, `src/components/charts/`, `src/styles/`, `src/test/`, config files |
-| Shell | `src/app/`, `src/components/layout/`, `src/features/settings/`, `index.html` |
+| Shell | `src/app/`, `src/components/layout/`, `src/components/brand/`, `src/features/settings/`, `src/features/about/`, `index.html`, `public/` |
 | Data layer | `src/services/`, `docs/API-PROVIDERS.md` |
-| Current + forecasts | `src/features/current-weather/`, `src/features/forecasts/`, `src/features/insights/` |
+| Current + forecasts | `src/features/current-weather/`, `src/features/forecasts/`, `src/features/insights/`, `src/components/reactbits/` |
 | Environment | `src/features/air-quality/`, `src/features/history/` |
 | Locations + map | `src/features/locations/`, `src/features/weather-map/` |
-| Docs | `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md` |
+| Docs | `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/brand.md` |
 
 ## Data flow
 
@@ -163,7 +166,7 @@ All take canonical values and accept `null`.
 
 ### Routes (`src/app/router/routes.ts`, owned by the shell)
 
-`APP_ROUTES` is the one registry. Its order drives the route table, the desktop sidebar (all entries) and the phone tab bar (the first `TAB_BAR_SLOTS` = 5). On phones, Settings is reached from an icon button in the top bar. Unknown paths render `NotFound`. Today is imported eagerly and stays in the main chunk; Air, Map, History, Places and Settings are `lazy` and render inside `Suspense` with `RouteFallback`. `AppShell` sets the document title (`documentTitleFor`, e.g. "Air quality · Weather") and resets scroll on every page switch.
+`APP_ROUTES` is the one registry. Its order drives the route table, the desktop sidebar (all entries) and the phone tab bar (the first `TAB_BAR_SLOTS` = 5). On phones, Settings is reached from an icon button in the top bar and About from the "About Isobar" link row on Settings. Unknown paths render `NotFound`. Today is imported eagerly and stays in the main chunk; Air, Map, History, Places, Settings and About are `lazy` and render inside `Suspense` with `RouteFallback`. `AppShell` sets the document title (`documentTitleFor`, e.g. "Air quality · Isobar"; `APP_NAME` is "Isobar") and resets scroll on every page switch.
 
 | Path | Label | Icon (Lucide) | Page component | `Page` width |
 |---|---|---|---|---|
@@ -173,6 +176,7 @@ All take canonical values and accept `null`.
 | `/history` | History | `History` | `HistoryPage` from `@/features/history` | `dashboard` |
 | `/places` | Places | `MapPin` | `PlacesPage` from `@/features/locations` | `dashboard` |
 | `/settings` | Settings | `Settings` | `SettingsPage` from `@/features/settings` | `wide` |
+| `/about` | About | `Info` | `AboutPage` from `@/features/about` | `wide` |
 
 `Page` (`@/components/layout`) is the content panel every route renders into: `title` (the h1), optional `meta` line and `actions`, and `width`: `panel` (400px), `wide` (560px), `dashboard` (up to 1160px, the default) or `full`. Air and History build their meta line with `usePageMeta(location, timezone, fetchedAt)` from `@/lib/pageMeta` ("Region, Country · 14:05 local time · Updated 14:02"); `placeMeta` falls back to coordinates for a place with no region or country.
 
@@ -190,6 +194,11 @@ Destructive actions use `DangerButton` and confirm in a `Dialog` with `role="ale
 | `finite`, `localDateKey`, `uvCategory`, `UV_ELEVATED_THRESHOLD`, `withCurrentHour` | `@/features/forecasts` | insights rules |
 | `InsightsCard` | `@/features/insights` | TodayPage |
 | `ConditionIcon`, `WindDirection` | `@/components/weather` | Today, forecasts, Places comparison |
+| `IsobarMark`, `IsobarLogo` | `@/components/brand` | Sidebar title (compact mark at 16px), About page (lockup) |
+
+### Brand
+
+`IsobarMark` draws the mark in `currentColor` on the 24 grid: `variant` `full` (three loops, 1.5 stroke, 24px and up) or `compact` (two loops, 1.75 stroke and a centre dot, 16–23px); the default picks by `size`. With `title` it is `role="img"` named by its `<title>`, otherwise `aria-hidden`. `IsobarLogo` is the mark plus the lowercase wordmark "isobar" as real text (weight 600, display tracking), sized in em by its type-role class. The standalone `public/favicon.svg` repeats the compact paths and swaps its stroke between `#1d1d1f` and `#ffffff` with an inner `prefers-color-scheme` query; `public/apple-touch-icon.png`, `public/icon-512.png` and `public/manifest.webmanifest` complete the icon set. Construction and usage rules are in [brand.md](brand.md).
 
 ## Error handling
 
@@ -220,8 +229,8 @@ UI copy says what happened, then what to do, and never blames the user:
 ## Design rules that affect code
 
 - All colours, sizes, radii and durations come from YBZ tokens: Tailwind utilities from `vendor/YBZ-Design-System/dist/tailwind/theme.css`, or `--c-*` / `--ybz-*` variables. No hex in product code, and no `dark:` variants: the `.light` class on `<html>` swaps every token.
-- Hex values exist in two places only, both mirroring the theme background for `<meta name="theme-color">` before and after React loads: the pre-paint script in `index.html` and `THEME_COLOR` in `src/stores/theme.ts`.
-- JavaScript reads token values in two places only: the map palette (`getComputedStyle`, above) and the pre-paint script, which sets the theme class before first paint so there is no flash.
+- Hex values in product code exist in two places only, both mirroring the theme background for `<meta name="theme-color">` before and after React loads: the pre-paint script in `index.html` and `THEME_COLOR` in `src/stores/theme.ts`. The static brand files in `public/` (the favicon's black and white strokes, the manifest's page colour) are the only other hex, because they render outside the app's CSS.
+- JavaScript reads token values in three places only: the map palette (`getComputedStyle`, above), the Threads line colour behind the Today current-conditions card (`--c-text-1`, re-read when the theme changes, because WebGL cannot read CSS variables) and the pre-paint script, which sets the theme class before first paint so there is no flash.
 - SVG presentation attributes cannot read CSS variables. Charts draw with `stroke="currentColor"` and take their grey from a Tailwind text-colour class.
 - Charts use `@/components/charts`: `SERIES_STYLES` encodes up to four series by grey level, stroke style and marker shape, never hue; `seriesLineProps`, `xAxisProps`, `yAxisProps`, `gridProps` and `chartTooltipProps` give token-styled Recharts props; `ChartFrame` wraps a chart: it clones the chart with `accessibilityLayer={false}` (Recharts' keyboard layer would make the SVG a focusable `role="application"` named by its tick labels), hides the drawing from assistive tech, and names the `<figure>` by its visually hidden caption, the `summary` prop.
 - Weather is shown without hue: temperature by numbers and line position, precipitation by bar length or circle size, AQI categories by grey level.

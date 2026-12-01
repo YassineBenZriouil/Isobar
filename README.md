@@ -1,6 +1,10 @@
-# Weather
+# Isobar
 
-A client-only weather app for any place in the world: current conditions, hourly and daily forecasts, air quality, radar, observed history and side-by-side comparison of saved places. It runs entirely in the browser and talks to keyless public APIs (Open-Meteo, RainViewer, OpenFreeMap), so there is no backend and no account. The interface follows the YBZ Design System: black, white and greys, dark theme by default, with a light theme.
+**Isobar: the weather, read plainly.**
+
+Isobar shows the weather for any place: current conditions, hourly and daily forecasts, air quality, radar, observed history and a side-by-side comparison of saved places. Numbers come first, in your units and in the place's local time, followed by one short line where it helps. Forecasts say what is likely, not what is certain.
+
+It runs entirely in the browser and reads keyless public APIs (Open-Meteo, RainViewer, OpenFreeMap) directly, so there is no backend and no account. The interface follows the YBZ Design System: black, white and greys, dark theme by default, with a light theme. The name comes from the lines of equal pressure on a weather chart; the mark is three of them around a low. Name, voice and mark are described in [docs/brand.md](docs/brand.md).
 
 ## Features
 
@@ -48,7 +52,11 @@ A client-only weather app for any place in the world: current conditions, hourly
 - Units for temperature, wind, precipitation, pressure and distance, with defaults taken from the browser locale.
 - 12-hour, 24-hour or automatic time format, and the default forecast length.
 - Dark, light or automatic theme, applied before first paint so there is no flash. A `?theme=dark`, `light` or `auto` URL parameter pins the theme for that window without changing the saved choice.
-- Clearing recent and saved places, resetting settings, and a list of data sources.
+- Clearing recent and saved places, and resetting settings.
+
+### About
+
+- What each page shows, every data source with its attribution and licence, whether the optional OpenWeatherMap fallback is configured, known limits, what stays in the browser, and the version. Linked from the sidebar and, on phones, from Settings.
 
 ## Screenshots
 

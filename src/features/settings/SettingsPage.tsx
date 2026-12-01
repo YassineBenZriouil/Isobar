@@ -1,5 +1,7 @@
+import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { APP_VERSION, Page } from "@/components/layout";
+import { Link } from "react-router";
+import { Page } from "@/components/layout";
 import { Card, DangerButton, Dialog, GhostButton, SegmentedControl, type SegmentedOption } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
@@ -21,7 +23,6 @@ import {
   type TimeFormat,
 } from "@/stores";
 import { preferencesStore } from "@/stores/preferences";
-import { openWeatherMapKey } from "@/services/weather/providerRegistry";
 
 const THEME_OPTIONS: readonly SegmentedOption<Theme>[] = [
   { value: "dark", label: "Dark" },
@@ -66,13 +67,6 @@ const FORECAST_OPTIONS: readonly SegmentedOption<ForecastDays>[] = [
   { value: 7, label: "7 days" },
   { value: 14, label: "14 days" },
 ];
-
-const DATA_SOURCES = [
-  { name: "Open-Meteo", url: "https://open-meteo.com/", use: "Forecasts, air quality, history and place search" },
-  { name: "RainViewer", url: "https://www.rainviewer.com/", use: "Radar" },
-  { name: "OpenFreeMap", url: "https://openfreemap.org/", use: "Map tiles" },
-  { name: "OpenStreetMap contributors", url: "https://www.openstreetmap.org/copyright", use: "Map data" },
-] as const;
 
 const rowClass = "flex flex-col items-start gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4";
 /** Rows sit in this list so the hairline falls between rows, never after the last. */
@@ -223,50 +217,28 @@ function DataSection() {
   );
 }
 
+/** About is not in the phone tab bar, so Settings links to it on every width. */
 function AboutSection() {
-  const fallbackConfigured = openWeatherMapKey() !== null;
   return (
     <Card label="About">
-      <div className={rowsClass}>
-        <div className="flex flex-col gap-2 py-3">
-          <span className={rowLabelClass}>Data sources</span>
-          <ul className="flex flex-col gap-2">
-            {DATA_SOURCES.map((source) => (
-              <li key={source.name} className="flex flex-col gap-0.5">
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={cn(
-                    "self-start text-body text-text-secondary underline underline-offset-2 decoration-border-input rounded-chip",
-                    "hover:text-text-primary hover:decoration-text-primary",
-                    "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
-                  )}
-                >
-                  {source.name}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-                <span className="text-caption text-text-muted">{source.use}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={rowClass}>
-          <div className="min-w-0">
-            <span className={rowLabelClass}>OpenWeatherMap fallback</span>
-            <p className="mt-1 text-caption text-text-muted">
-              Used for current conditions when Open-Meteo is unavailable.
-            </p>
-          </div>
-          <span className="shrink-0 whitespace-nowrap text-value text-text-secondary">
-            {fallbackConfigured ? "Configured" : "Not configured"}
-          </span>
-        </div>
-        <div className={rowClass}>
-          <span className={rowLabelClass}>Version</span>
-          <span className="text-value text-text-secondary tabular-nums">{APP_VERSION}</span>
-        </div>
-      </div>
+      <Link
+        to="/about"
+        className={cn(
+          "group flex items-center justify-between gap-3 py-1 rounded-chip min-h-touch-target md:min-h-0",
+          "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
+        )}
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-body font-medium text-text-primary">About Isobar</span>
+          <span className="text-caption text-text-muted">What it shows, data sources, privacy and version.</span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          size={16}
+          strokeWidth={1.75}
+          className="shrink-0 text-icon-inactive group-hover:text-text-primary"
+        />
+      </Link>
     </Card>
   );
 }

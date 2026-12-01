@@ -34,7 +34,7 @@ describe("AppShell", () => {
     themeStore.reload();
   });
 
-  it("renders the sidebar (all six) and the tab bar (first five) from the registry", async () => {
+  it("renders the sidebar (every entry) and the tab bar (first five) from the registry", async () => {
     renderAt("/");
     await screen.findByRole("heading", { name: "Today page" });
     const { sidebar, tabBar } = navs();
@@ -58,7 +58,7 @@ describe("AppShell", () => {
     expect(within(sidebar).getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
     expect(within(sidebar).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
     expect(within(tabBar).getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("History · Weather");
+    expect(document.title).toBe("History · Isobar");
   });
 
   it("navigates from the sidebar and updates the title", async () => {
@@ -68,7 +68,7 @@ describe("AppShell", () => {
     await user.click(within(navs().sidebar).getByRole("link", { name: "Air" }));
     expect(await screen.findByRole("heading", { name: "Air quality" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/air");
-    expect(document.title).toBe("Air quality · Weather");
+    expect(document.title).toBe("Air quality · Isobar");
   });
 
   it("lazy-loads the map page", async () => {
@@ -101,7 +101,7 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     renderAt("/does-not-exist");
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
-    expect(document.title).toBe("Page not found · Weather");
+    expect(document.title).toBe("Page not found · Isobar");
     await user.click(screen.getByRole("link", { name: "Go to Today" }));
     expect(await screen.findByRole("heading", { name: "Today page" })).toBeInTheDocument();
   });

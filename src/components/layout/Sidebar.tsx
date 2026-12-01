@@ -1,4 +1,5 @@
 import { Link, NavLink } from "react-router";
+import { IsobarMark } from "@/components/brand";
 import { cn } from "@/lib/cn";
 import { isRootPath, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
@@ -10,7 +11,8 @@ export interface SidebarProps {
 }
 
 /**
- * Desktop navigation (768px and wider): 200px chrome column, app title as a Home link,
+ * Desktop navigation (768px and wider): 200px chrome column, the Isobar mark and app title
+ * as a Home link (the mark is `currentColor`, so it follows the title's states),
  * one row per registry entry, theme toggle and version in the footer. The sidebar is
  * fixed; only its list scrolls. Selection is a fill and a weight shift, no accent bar.
  */
@@ -26,14 +28,15 @@ export function Sidebar({ items, className }: SidebarProps) {
       <div className="px-2 mb-6">
         <Link
           to="/"
-          aria-label="Weather, go to Today"
+          aria-label="Isobar, go to Today"
           className={cn(
-            "inline-flex items-center px-3 py-1 rounded-tab text-app-title uppercase text-text-ghost",
+            "inline-flex items-center gap-2 px-3 py-1 rounded-tab text-app-title uppercase text-text-ghost",
             "hover:text-text-primary focus-visible:text-text-primary",
             "transition-colors duration-(--ybz-motion-duration-hover) ease-standard",
           )}
         >
-          Weather
+          <IsobarMark size={16} />
+          Isobar
         </Link>
       </div>
 
